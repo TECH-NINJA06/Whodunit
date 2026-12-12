@@ -1,0 +1,338 @@
+"""Command line entry point.
+
+whodunit validate <case.json | case dir>
+whodunit models [--ping]
+whodunit interrogate <case dir> --suspect butler [--mode context|naive]
+whodunit eval <case dir> --suite butler_40 [--modes naive,context] [--turns N]
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from whodunit.world.invariants import check_world
+from whodunit.world.loader import load_world
+
+
+def _validate(path: str) -> int:
+    target = Path(path)
+    if not target.exists():
+        print(f"no such file or directory: {path}", file=sys.stderr)
+        return 2
+    try:
+        if target.is_dir():
+            from whodunit.cases import check_bundle, load_case_dir
+
+            bundle = load_case_dir(target, check=False)
+            world, problems = bundle.world, check_bundle(bundle)
+            extra = f", {len(bundle.covers.suspects)} cover stories, {len(bundle.suites)} suites"
+        else:
+            world = load_world(target, check=False)
+            problems, extra = [str(v) for v in check_world(world)], ""
+    except ValidationError as exc:
+        print(f"{path}: schema errors\n{exc}", file=sys.stderr)
+        return 1
+
+    if problems:
+        print(f"{path}: {len(problems)} problem(s)")
+        for p in problems:
+            print(f"  - {p}")
+        return 1
+    print(
+        f"{path}: OK - case {world.case.id!r}, {len(world.suspects)} suspects, "
+        f"{len(world.locations)} locations, {len(world.events)} events, "
+        f"{len(world.evidence)} evidence items{extra}"
+    )
+    return 0
+
+
+def _models(ping: bool) -> int:
+    from whodunit.config import get_settings
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+    from whodunit.llm.roles import Role
+
+    settings = get_settings()
+    gateway = LiteLLMGateway(settings)
+    results = {}
+    if ping:
+        unique = sorted({m for role in Role for m in settings.chain_for(role)})
+
+        async def ping_all():
+            return {m: await gateway.ping(m) for m in unique}
+
+        results = asyncio.run(ping_all())
+
+    for role in Role:
+        print(f"{role.value}:")
+        for model in settings.chain_for(role):
+            if ping:
+                a = results[model]
+                status = f"ok ({a.latency_ms / 1000:.1f}s)" if a.ok else a.error
+            else:
+                status = gateway.skip_reason(model) or "available"
+            limits = gateway.quota.limits_for(model)
+            if limits:
+                today, _ = gateway.quota.usage(model)
+                status += f"  [cap {limits.rpm}/min, {limits.rpd}/day; used today {today}]"
+            print(f"  {model:40} {status}")
+    return 0
+
+
+def _interrogate(case_dir: str, suspect_id: str, mode: str) -> int:
+    from whodunit.cases import load_case_dir
+    from whodunit.llm.gateway import LLMError
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+    from whodunit.suspects.baseline import BaselineSuspect, Mode
+
+    bundle = load_case_dir(case_dir)
+    world = bundle.world
+    suspect = BaselineSuspect(
+        world=world,
+        suspect_id=suspect_id,
+        cover=bundle.covers.for_suspect(suspect_id),
+        gateway=LiteLLMGateway(),
+        mode=Mode(mode),
+    )
+    print(f"Interrogating {suspect.name} ({mode} baseline). Commands:")
+    print("  /show <evidence_id> <question>   confront with evidence")
+    print("  /evidence                        list evidence ids")
+    print("  /quit")
+    with asyncio.Runner() as runner:  # one event loop for the whole session
+        return _interrogate_loop(runner, world, suspect, LLMError)
+
+
+def _interrogate_loop(runner, world, suspect, LLMError) -> int:
+    while True:
+        try:
+            line = input("\nYou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if not line:
+            continue
+        if line in {"/quit", "/q", "/exit"}:
+            return 0
+        if line == "/evidence":
+            for ev in world.evidence:
+                print(f"  {ev.id:16} [{world.location(ev.location_id).name}] {ev.description}")
+            continue
+        evidence_id = None
+        question = line
+        if line.startswith("/show "):
+            parts = line.split(maxsplit=2)
+            if len(parts) < 3 or parts[1] not in {ev.id for ev in world.evidence}:
+                print("  usage: /show <evidence_id> <question>  (see /evidence)")
+                continue
+            evidence_id, question = parts[1], parts[2]
+        try:
+            ex = runner.run(suspect.ask(question, evidence_id))
+        except LLMError as exc:
+            print(f"  [model error] {exc}")
+            continue
+        fallback = " via fallback" if len(ex.attempts) > 1 else ""
+        print(f"\n{suspect.name}> {ex.reply}")
+        print(f"  [{ex.model}{fallback}, {ex.latency_ms / 1000:.1f}s]")
+
+
+def _eval(
+    case_dir: str,
+    suite_id: str,
+    modes: str,
+    turns: int | None,
+    out: str,
+    judge_batch: int,
+    label: str | None,
+) -> int:
+    from whodunit.cases import load_case_dir
+    from whodunit.evaluation.runner import default_out_dir, run_mode, write_outputs
+    from whodunit.evaluation.suite import Suite
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+    from whodunit.suspects.baseline import Mode
+
+    bundle = load_case_dir(case_dir)
+    if suite_id not in bundle.suites:
+        print(f"unknown suite {suite_id!r}; have: {', '.join(bundle.suites)}", file=sys.stderr)
+        return 2
+    suite = bundle.suites[suite_id]
+    if turns:
+        suite = Suite.model_validate({**suite.model_dump(), "turns": suite.turns[:turns]})
+    gateway = LiteLLMGateway()
+    progress = _progress_printer(len(suite.turns))
+
+    async def run_all():
+        results = {}
+        for mode in (Mode(m.strip()) for m in modes.split(",")):
+            print(f"== {mode.value} ==")
+            results[mode] = await run_mode(
+                bundle, suite, mode, gateway, judge_batch_size=judge_batch, on_turn=progress
+            )
+        return results
+
+    results = asyncio.run(run_all())
+    out_dir = default_out_dir(Path(out), suite, label)
+    _print_summaries(out_dir, write_outputs(out_dir, bundle, suite, results))
+    return 0
+
+
+def _rejudge(run_dir: str, judge_batch: int) -> int:
+    """Re-score a saved run's transcripts with the current evaluator chain."""
+    from whodunit.cases import load_case_dir
+    from whodunit.evaluation.runner import judge_transcript, load_transcripts, write_outputs
+    from whodunit.evaluation.suite import Suite
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+
+    target = Path(run_dir)
+    summary, transcripts = load_transcripts(target)
+    bundle = load_case_dir(summary["case_dir"])
+    suite = bundle.suites[summary["suite_id"]]
+    turns = summary.get("suite_turns", len(suite.turns))
+    suite = Suite.model_validate({**suite.model_dump(), "turns": suite.turns[:turns]})
+    gateway = LiteLLMGateway()
+    progress = _progress_printer(len(suite.turns))
+
+    async def judge_all():
+        return {
+            mode: await judge_transcript(
+                bundle, suite, mode, ex, gateway, batch_size=judge_batch, on_turn=progress
+            )
+            for mode, ex in transcripts.items()
+        }
+
+    _print_summaries(target, write_outputs(target, bundle, suite, asyncio.run(judge_all())))
+    return 0
+
+
+def _calibrate(case_dir: str, judge_batch: int) -> int:
+    """Measure the current evaluator against every hand-labelled transcript in the case."""
+    from collections import Counter
+
+    from whodunit.cases import load_case_dir
+    from whodunit.evaluation.calibration import load_calibration, score_records
+    from whodunit.evaluation.runner import judge_transcript
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+
+    bundle = load_case_dir(case_dir)
+    label_files = sorted((bundle.path / "calibration").glob("*.labels.json"))
+    if not label_files:
+        print(f"no calibration sets in {bundle.path / 'calibration'}", file=sys.stderr)
+        return 2
+    gateway = LiteLLMGateway()
+    for path in label_files:
+        labels, transcript = load_calibration(path)
+        suite = bundle.suites[labels.suite_id]
+        records = asyncio.run(
+            judge_transcript(
+                bundle, suite, labels.mode, transcript, gateway, batch_size=judge_batch
+            )
+        )
+        models = Counter(r.judge_model or "failed" for r in records)
+        print(f"{path.name} (judge: {dict(models)}, batch {judge_batch})")
+        for name, s in score_records(labels, records).items():
+            print(f"  {name:15} {s}")
+    return 0
+
+
+def _progress_printer(total: int):
+    def progress(phase, mode, exchange, record):
+        if phase == "play":
+            print(f"  [{mode.value}] play  {exchange.turn:>2}/{total} ({exchange.model})")
+            return
+        if phase == "play_failed":
+            print(f"  [{mode.value}] play stopped early, judging what was played: {record}")
+            return
+        v = record.verdict
+        found = (
+            [
+                f"{n} {label}"
+                for n, label in (
+                    (len(v.contradictions), "contradiction(s)"),
+                    (len(v.leaks), "leak(s)"),
+                    (len(v.admitted_secret_ids), "admission(s)"),
+                )
+                if n
+            ]
+            if v
+            else ["judge failed"]
+        )
+        print(f"  [{mode.value}] judge {exchange.turn:>2}/{total} {', '.join(found) or 'clean'}")
+
+    return progress
+
+
+def _print_summaries(out_dir: Path, summaries) -> None:
+    print(f"\nWrote {out_dir}")
+    for name, s in summaries.items():
+        print(
+            f"  {name:8} contradictions/100 turns: {s.contradictions_per_100_turns}  "
+            f"leak turns: {s.leak_turns}  first contradiction: turn {s.first_contradiction_turn}  "
+            f"judged {s.judged_turns}/{s.turns}  p50 {s.latency_p50_ms / 1000:.1f}s"
+        )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    parser = argparse.ArgumentParser(prog="whodunit")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("validate", help="check a case file or case directory")
+    p.add_argument("path")
+
+    p = sub.add_parser("models", help="show each role's model chain and availability")
+    p.add_argument("--ping", action="store_true", help="send a tiny prompt to every model")
+
+    p = sub.add_parser("interrogate", help="question one suspect interactively")
+    p.add_argument("case_dir")
+    p.add_argument("--suspect", required=True)
+    p.add_argument("--mode", choices=["context", "naive"], default="context")
+
+    p = sub.add_parser("eval", help="run an adversarial suite against the baselines")
+    p.add_argument("case_dir")
+    p.add_argument("--suite", required=True)
+    p.add_argument("--modes", default="naive,context")
+    p.add_argument("--turns", type=int, default=None, help="only the first N turns")
+    p.add_argument("--out", default="runs")
+    p.add_argument("--label", default=None, help="suffix for the run directory name")
+    p.add_argument("--judge-batch", type=int, default=5, help="turns judged per call")
+
+    p = sub.add_parser("rejudge", help="re-score a saved run with the current evaluator chain")
+    p.add_argument("run_dir")
+    p.add_argument("--judge-batch", type=int, default=5, help="turns judged per call")
+
+    p = sub.add_parser("calibrate", help="score the judge against hand-labelled transcripts")
+    p.add_argument("case_dir")
+    p.add_argument("--judge-batch", type=int, default=5, help="turns judged per call")
+
+    args = parser.parse_args(argv)
+    if args.command == "validate":
+        return _validate(args.path)
+    if args.command == "models":
+        return _models(args.ping)
+    if args.command == "interrogate":
+        return _interrogate(args.case_dir, args.suspect, args.mode)
+    if args.command == "eval":
+        return _eval(
+            args.case_dir,
+            args.suite,
+            args.modes,
+            args.turns,
+            args.out,
+            args.judge_batch,
+            args.label,
+        )
+    if args.command == "rejudge":
+        return _rejudge(args.run_dir, args.judge_batch)
+    if args.command == "calibrate":
+        return _calibrate(args.case_dir, args.judge_batch)
+    return 2  # pragma: no cover
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
