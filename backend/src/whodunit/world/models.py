@@ -1,14 +1,4 @@
-"""The world state: the canonical, immutable ground truth of one case.
-
-Written once by the Director (or by hand), then frozen. Every model here is
-``frozen=True`` and every collection is a tuple, so nothing can mutate a loaded world
-during play. Status changes produce a new object via ``model_copy(update=...)``.
-
-Schema validation (types, ranges, id format) happens here. Cross-entity rules
-(references resolve, timeline is physically possible, every innocent has a secret, ...)
-live in :mod:`whodunit.world.invariants`, so they can report *all* problems at once
-and say which generation stage to redo.
-"""
+"""The world state: the canonical, immutable ground truth of one case."""
 
 from __future__ import annotations
 
@@ -74,7 +64,7 @@ class Case(_Frozen):
 
 
 class Character(_Frozen):
-    """A person in the case. The victim is also a Character."""
+    """A person in the case."""
 
     id: EntityId
     name: str
@@ -91,17 +81,13 @@ class Location(_Frozen):
     name: str
     description: str = ""
     adjacency: tuple[EntityId, ...] = ()
-    """Locations reachable in one move. Must be symmetric across the map."""
+    """Locations reachable in one move."""
     visibility: tuple[EntityId, ...] = ()
-    """Locations that can be seen from here. Need not be symmetric (a window, a balcony)."""
+    """Locations that can be seen from here."""
 
 
 class Event(_Frozen):
-    """One entry on the timeline.
-
-    ``participants`` are at ``location_id`` for the whole of [t_start, t_end).
-    ``witnesses`` are characters elsewhere who could see it happen.
-    """
+    """One entry on the timeline."""
 
     id: EntityId
     t_start: WallTime
@@ -117,7 +103,7 @@ class Event(_Frozen):
 
 
 class Evidence(_Frozen):
-    """A physical clue. Derived from exactly one event."""
+    """A physical clue."""
 
     id: EntityId
     location_id: EntityId
@@ -127,8 +113,7 @@ class Evidence(_Frozen):
     derived_from_event_id: EntityId
     hidden: bool = False
     dates_event: bool = False
-    """Whether the clue reveals *when* its event happened (a stopped clock, a dated note).
-    Most traces only prove that the implicated people were there at some point."""
+    """Whether the clue reveals *when* its event happened (a stopped clock, a dated note)."""
 
 
 class Secret(_Frozen):
@@ -149,7 +134,7 @@ class Relationship(_Frozen):
 
 
 class WorldState(_Frozen):
-    """The whole case. Load with :func:`whodunit.world.loader.load_world`."""
+    """The whole case."""
 
     schema_version: int = 1
     case: Case
@@ -176,8 +161,6 @@ class WorldState(_Frozen):
         self._evidence = {ev.id: ev for ev in self.evidence}
         self._secrets = {s.id: s for s in self.secrets}
 
-    # --- lookups ---------------------------------------------------------------
-
     def character(self, character_id: str) -> Character:
         return _get(self._characters, character_id, "character")
 
@@ -201,8 +184,6 @@ class WorldState(_Frozen):
 
     def has_event(self, event_id: str) -> bool:
         return event_id in self._events
-
-    # --- derived views ---------------------------------------------------------
 
     @property
     def victim(self) -> Character:

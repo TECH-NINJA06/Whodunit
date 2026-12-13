@@ -1,10 +1,4 @@
-"""The claims store: every claim every suspect has made, per session.
-
-Two implementations behind one interface:
-  * ``InMemoryClaimStore`` for tests, evals and single-process play;
-  * ``PostgresClaimStore`` for durable sessions (spec: claims table in Postgres, indexed
-    on case, speaker, predicate and time).
-"""
+"""The claims store: every claim every suspect has made, per session."""
 
 from __future__ import annotations
 
@@ -96,12 +90,7 @@ _COLUMNS = [
 
 
 class PostgresClaimStore:
-    """Durable store. Create with ``await PostgresClaimStore.connect(dsn, clock)``.
-
-    Uses a synchronous psycopg connection, run in a worker thread behind a lock. psycopg's
-    async mode cannot run on Windows' default (Proactor) event loop, which the rest of
-    the app needs, so this keeps the store working on every OS without changing the loop.
-    """
+    """Durable store."""
 
     def __init__(self, conn, clock: CaseClock):
         self._conn = conn

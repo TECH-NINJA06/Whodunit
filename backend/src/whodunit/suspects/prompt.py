@@ -1,8 +1,4 @@
-"""Renders a suspect's system prompt from their knowledge projection and cover story.
-
-This is the only place suspect prompts are built, and it only reads a Knowledge object.
-The leak tests rely on that.
-"""
+"""Renders a suspect's system prompt from their knowledge projection and cover story."""
 
 from __future__ import annotations
 

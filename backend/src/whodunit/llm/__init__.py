@@ -1,4 +1,4 @@
-"""Role-based LLM access. Import LiteLLMGateway from whodunit.llm.litellm_gateway."""
+"""Role-based LLM access."""
 
 from whodunit.llm.fake import FakeGateway
 from whodunit.llm.gateway import (

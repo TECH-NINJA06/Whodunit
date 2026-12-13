@@ -1,15 +1,4 @@
-"""Claim extraction: turn a suspect's reply into structured claims (EXTRACTOR role).
-
-The extractor sees the detective's question too, because replies lean on it: "And at
-ten o'clock?" / "In the pantry, sir." is a claim about 22:00.
-
-Small models are good at reading and bad at arithmetic, so the work is split:
-  * the model copies the time words it read ("twenty to eleven") and names places and
-    people however it likes;
-  * code turns time words into HH:MM (``spoken_time``), resolves names to ids, and drops
-    or downgrades anything it cannot validate. Statements outside the vocabulary become
-    free-form claims, which only the LLM judge can check, so nothing is silently lost.
-"""
+"""Claim extraction: turn a suspect's reply into structured claims (EXTRACTOR role)."""
 
 from __future__ import annotations
 
@@ -128,8 +117,6 @@ SUSPECT'S REPLY: {reply}"""
     return [Message(role="system", content=SYSTEM), Message(role="user", content=user)]
 
 
-# --- resolving names to ids ------------------------------------------------------------
-
 _TITLES = re.compile(r"\b(the|mr|mrs|miss|ms|dr|doctor|lord|lady|sir|master|young)\b\.?")
 
 
@@ -177,9 +164,6 @@ class Resolver:
         return "|".join(dict.fromkeys(parts))  # dedupe, keep order
 
 
-# --- times -----------------------------------------------------------------------------
-
-
 def _clock(value: str | None) -> str | None:
     """The model's own HH:MM, read as an evening time."""
     if value is None:
@@ -196,9 +180,6 @@ def _times(item: ExtractedClaim) -> tuple[str | None, str | None]:
     end = parse_spoken_time(item.end_words, after=start) if item.end_words else None
     end = end or _clock(item.t_end)
     return start, end  # "until ten" keeps only its end: it means up to 22:00
-
-
-# --- normalisation ---------------------------------------------------------------------
 
 
 def normalize(world: WorldState, speaker_id: str, raw: Extraction) -> ExtractedResult:
@@ -274,8 +255,8 @@ COVERAGE_HINT = (
 
 
 def coverage_gap(world: WorldState, reply: str, result: ExtractedResult) -> bool:
-    """The reply names a place and a time, yet no location claim came out: the extractor
-    probably missed something, and the checks would be blind to it."""
+    """The reply names a place and a time, yet no location claim came out: the extractor probably
+    missed something, and the checks would be blind to it."""
     from whodunit.engine.question import _mentions_place, _windows
 
     if any(s.predicate is Predicate.LOCATED_AT for s in result.specs):

@@ -1,16 +1,4 @@
-"""Provider-agnostic gateway over LiteLLM with an ordered fallback chain per role.
-
-For each call it walks the role's chain (default: Ollama -> Groq -> Gemini):
-  * models whose provider has no API key are skipped;
-  * models in cooldown (recent rate limit, connection failure, timeout) are skipped;
-  * a model that errors, returns nothing, or returns JSON that does not validate is
-    recorded as a failed attempt, and the next model is tried.
-Every attempt is returned on the response, so fallbacks are visible in traces and evals.
-
-Sampling parameters (temperature, top_p) are not sent; variety comes from prompts.
-Structured output uses plain JSON mode plus the schema in the prompt, because that is
-the one form Ollama, Groq and Gemini all accept.
-"""
+"""Provider-agnostic gateway over LiteLLM with an ordered fallback chain per role."""
 
 from __future__ import annotations
 
@@ -81,8 +69,6 @@ class LiteLLMGateway:
             state_path=settings.usage_state_path,
         )
 
-    # --- chain bookkeeping -------------------------------------------------------------
-
     def _blocked(self, model: str) -> str | None:
         """Reasons that waiting cannot fix: a missing key or a permanent error."""
         provider = provider_of(model)
@@ -142,7 +128,7 @@ class LiteLLMGateway:
         return kwargs
 
     async def ping(self, model: str) -> Attempt:
-        """Send a tiny prompt to one model, ignoring the chain. For `whodunit models --ping`."""
+        """Send a tiny prompt to one model, ignoring the chain."""
         messages = [Message(role="user", content="Reply with the single word: ready")]
         reason = self.skip_reason(model, estimate_tokens(messages[0].content))
         if reason:
@@ -158,8 +144,6 @@ class LiteLLMGateway:
         if not text:
             return _failed(model, "empty reply", started)
         return Attempt(model=model, ok=True, latency_ms=_ms_since(started))
-
-    # --- the call ----------------------------------------------------------------------
 
     async def complete[T: BaseModel](
         self,
@@ -178,9 +162,8 @@ class LiteLLMGateway:
         response = await self._walk_chain(
             role, chain, prompt, response_model, budget, attempts, call_started
         )
-        # If the chain is blocked only by things that pass (a rate-limit cooldown, a
-        # per-minute cap), wait for the first model to come back and try again, up to
-        # max_wait_s in total, rather than failing every call in the meantime.
+        # Blocked only by things that pass (cooldowns, per-minute caps): wait for the first model
+        # to come back, up to max_wait_s, instead of failing every call meanwhile.
         waited = 0.0
         while response is None and waited < self._settings.max_wait_s:
             wait = self._seconds_until_a_model_frees_up(chain, _prompt_tokens(prompt))

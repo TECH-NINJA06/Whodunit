@@ -34,9 +34,6 @@ def game(blackwood, difficulty=Difficulty.NORMAL, suspect=(), extract=()):
     return GameSession(blackwood, gateway, difficulty=difficulty), gateway
 
 
-# --- rules -------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(("difficulty", "budget"), [("easy", 60), ("normal", 40), ("hard", 30)])
 def test_budgets(blackwood, difficulty, budget):
     g, _ = game(blackwood, Difficulty(difficulty))
@@ -64,9 +61,6 @@ def test_scoring():
     assert partial.total == 80
 
 
-# --- search / examine --------------------------------------------------------------------
-
-
 def test_search_reveals_visible_items_then_hidden_on_a_thorough_search(blackwood):
     g, _ = game(blackwood)
     first = run(g.search("study"))
@@ -92,9 +86,6 @@ def test_unknown_location(blackwood):
     with pytest.raises(GameError) as e:
         run(g.search("ballroom"))
     assert e.value.code == "unknown_location"
-
-
-# --- interrogate / confront ----------------------------------------------------------------
 
 
 def test_interrogation_spends_an_action_and_returns_pinnable_claims(blackwood):
@@ -135,9 +126,6 @@ def test_running_out_of_actions_leaves_only_the_accusation(blackwood):
     assert result.score.total == 100  # correct, no actions left: no bonus
 
 
-# --- detective-side contradiction hints ----------------------------------------------------
-
-
 def _two_stories(blackwood, difficulty=Difficulty.NORMAL):
     return game(
         blackwood,
@@ -174,8 +162,8 @@ def test_hard_mode_records_hints_without_showing_them(blackwood):
 
 
 def test_claim_ids_are_unique_across_suspects(blackwood):
-    """Regression: every suspect numbered its own turns, so the cook's and the butler's
-    first claims shared an id and one silently replaced the other."""
+    """Regression: every suspect numbered its own turns, so the cook's and the butler's first
+    claims shared an id and one silently replaced the other."""
     g, _ = _two_stories(blackwood)
     cook = run(g.interrogate("cook", "Where was Mr Hobbs this evening?"))
     butler = run(g.interrogate("butler", "Where were you after dinner?"))
@@ -187,9 +175,6 @@ def test_cannot_pin_unknown_claims(blackwood):
     g, _ = game(blackwood)
     with pytest.raises(GameError):
         run(g.pin("nope"))
-
-
-# --- accusation / replay -------------------------------------------------------------------
 
 
 def test_correct_accusation_with_efficiency_bonus(blackwood):

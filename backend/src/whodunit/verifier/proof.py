@@ -1,27 +1,5 @@
-"""Symbolic solvability proof (spec: before any agent plays, a symbolic check confirms the
-case is deducible in principle).
-
-From the ground truth, collect every fact a detective can reach:
-  * evidence: every item, by searching (hidden items by searching twice);
-  * testimony: what each suspect will say truthfully, i.e. every event they know that their
-    cover story does not hide; a witness truthfully reports who they saw.
-Then classify facts by what they bear on:
-  * crime   evidence left by the crime itself;
-  * approach the killer's movements toward the crime (evidence, or a witness who saw them);
-  * motive  evidence or testimony from the killer's motive events.
-
-The case is solvable when:
-  * some crime or approach fact points to the killer (the killer can be identified);
-  * no crime or approach fact points to an innocent (no innocent is framed by the crime
-    itself; red herrings must come from their own secrets);
-  * the method can be found (a trace left by the crime) and so can the motive.
-Every distinct fact pointing to the killer is a clue path; a case with fewer than two that
-come from the crime or the approach is fragile (the spec asks for two distinct paths).
-
-Why not "every innocent has a corroborated alibi"? Real mysteries do not need it: even the
-hand-written case has innocents alone at the time of the murder. It is solved by what
-points to the killer, which is what this proof checks.
-"""
+"""Symbolic solvability proof (spec: before any agent plays, a symbolic check confirms the case is
+deducible in principle)."""
 
 from __future__ import annotations
 
@@ -60,8 +38,8 @@ class Proof:
 
     @property
     def identifying_paths(self) -> list[Fact]:
-        """Paths that name the killer from the crime or the approach (a motive alone
-        says who had reason, not who did it)."""
+        """Paths that name the killer from the crime or the approach (a motive alone says who had
+        reason, not who did it)."""
         return [f for f in self.killer_paths if f.bears_on in {CRIME, APPROACH}]
 
     @property

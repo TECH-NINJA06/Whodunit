@@ -1,16 +1,4 @@
-"""The intent policy and the pressure model (spec: deterministic rules first).
-
-Intent per question (spec table):
-    question touches no hidden secret                         -> TRUTH
-    touches a secret, detective has nothing on it             -> LIE (per cover story)
-    touches a secret, detective has evidence, pressure < comp -> REPAIR (explain it away)
-    same, pressure >= composure                               -> CRACK (admit that secret)
-Cracking is layered: the least shameful exposed secret goes first, and the killer's crime
-secret only goes once pressure is well past composure, so it always cracks last.
-
-Pressure (0..1) rises on confrontations and caught contradictions and eases a little on
-quiet questions. Mood follows pressure and drives tone.
-"""
+"""The intent policy and the pressure model (spec: deterministic rules first)."""
 
 from __future__ import annotations
 
@@ -80,7 +68,7 @@ class SuspectState:
 class Decision:
     intent: Intent
     secret_id: str | None = None
-    """For LIE/REPAIR: the secret being protected. For CRACK: the one being admitted."""
+    """For LIE/REPAIR: the secret being protected."""
     reason: str = ""
 
 

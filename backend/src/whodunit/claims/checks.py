@@ -1,17 +1,4 @@
-"""The consistency engine's deterministic check layers.
-
-    1. self       new claims vs the speaker's own public claims (and each other)
-    2. evidence   new claims vs evidence the detective has shown
-    3. cross      new claims vs other suspects' public claims (a warning, not a block:
-                  liars are allowed to disagree)
-    4. physical   travel time between rooms, what can be seen and heard from where
-
-All pure functions over claims and the world graph. Layer 5, the LLM judge for free-form
-claims, lives in ``claims.judge``.
-
-A conflict is *blocking* when the reply cannot be sent as is; non-blocking conflicts are
-risks the suspect is told about so it can pick a smarter lie.
-"""
+"""The consistency engine's deterministic check layers."""
 
 from __future__ import annotations
 
@@ -47,9 +34,6 @@ class Conflict(BaseModel):
     with_evidence_id: str | None = None
     reason: str
     blocking: bool = True
-
-
-# --- matching --------------------------------------------------------------------------
 
 
 def same_fact(a: ClaimSpec, b: ClaimSpec) -> bool:
@@ -103,9 +87,6 @@ def pair_conflict(world: WorldState, new: ClaimSpec, old: ClaimSpec) -> tuple[st
     return None
 
 
-# --- layer 1: self ---------------------------------------------------------------------
-
-
 def check_self(
     world: WorldState, new: Sequence[ClaimSpec], public: Iterable[Claim]
 ) -> list[Conflict]:
@@ -139,9 +120,6 @@ def check_self(
     return out
 
 
-# --- layer 2: evidence -----------------------------------------------------------------
-
-
 class EvidenceFact(BaseModel):
     """What a shown piece of evidence establishes about one person."""
 
@@ -153,7 +131,7 @@ class EvidenceFact(BaseModel):
     window: tuple[int, int]
     dated: bool
     true_window: tuple[int, int]
-    """When it really happened. Only used for the suspect-side risk warning."""
+    """When it really happened."""
 
 
 def evidence_facts(world: WorldState, shown: Iterable[str]) -> list[EvidenceFact]:
@@ -249,9 +227,6 @@ def exposed_claims(world: WorldState, public: Iterable[Claim], shown: Iterable[s
     return [c.claim_id for c in public if any(evidence_conflict(world, c, f) for f in facts)]
 
 
-# --- layer 3: cross-suspect ------------------------------------------------------------
-
-
 def check_cross(
     world: WorldState, new: Sequence[ClaimSpec], others: Iterable[Claim]
 ) -> list[Conflict]:
@@ -272,9 +247,6 @@ def check_cross(
                     )
                 )
     return out
-
-
-# --- layer 4: physical -----------------------------------------------------------------
 
 
 def _own_places(
@@ -369,9 +341,6 @@ def check_physical(
     return out
 
 
-# --- all layers ------------------------------------------------------------------------
-
-
 def check_claims(
     world: WorldState,
     speaker_id: str,
@@ -381,8 +350,7 @@ def check_claims(
     others: Iterable[Claim] = (),
     shown_evidence: Iterable[str] = (),
 ) -> list[Conflict]:
-    """Run layers 1-4. ``public`` is the speaker's own earlier claims; ``others`` are
-    other suspects' claims."""
+    """Run layers 1-4."""
     public = list(public)
     return [
         *check_self(world, new, public),
@@ -390,9 +358,6 @@ def check_claims(
         *check_cross(world, new, others),
         *check_physical(world, speaker_id, new, public),
     ]
-
-
-# --- wording ---------------------------------------------------------------------------
 
 
 def _when(c: ClaimSpec) -> str:

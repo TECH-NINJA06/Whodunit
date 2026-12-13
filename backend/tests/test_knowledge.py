@@ -57,9 +57,6 @@ def test_hidden_facts_are_the_complement(blackwood, suspect_id):
     assert has_killer_fact == (suspect_id != world.case.killer_id)
 
 
-# --- the leak gate ---------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("suspect_id", SUSPECTS)
 def test_prompt_contains_nothing_outside_the_projection(blackwood, suspect_id):
     world = blackwood.world

@@ -1,9 +1,4 @@
-"""Judge calibration: score the evaluator against hand-labelled transcripts.
-
-Every metric in this project comes from the judge, so a judge change must be re-checked
-against the same ground truth before its numbers are trusted. A calibration set is a
-saved transcript plus hand labels, kept in ``cases/<case>/calibration/``.
-"""
+"""Judge calibration: score the evaluator against hand-labelled transcripts."""
 
 from __future__ import annotations
 

@@ -72,8 +72,6 @@ def composure_for(base: float, difficulty: Difficulty) -> float:
     return round(min(max(value, 0.05), 0.95), 3)
 
 
-# --- scoring (spec) ---------------------------------------------------------------------
-
 KILLER_POINTS = 60
 METHOD_POINTS = 20
 MOTIVE_POINTS = 20
@@ -102,8 +100,7 @@ def score_accusation(
     actions_left: int,
     budget: int,
 ) -> Score:
-    """Spec: killer 60, method 20, motive 20, bonus for unused actions; a wrong killer
-    scores zero."""
+    """Spec: killer 60, method 20, motive 20, bonus for unused actions; a wrong killer scores zero."""
     if not killer_correct:
         return Score(
             killer_correct=False,

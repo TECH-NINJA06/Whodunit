@@ -1,9 +1,4 @@
-"""Session manager: creates, caches, persists and resumes game sessions.
-
-A session lives in this process while it is being played, its snapshot is written to
-the hot store after every action, and a finished session (with its replay) is written to
-the durable store. If the process restarts, the next request resumes from the hot store.
-"""
+"""Session manager: creates, caches, persists and resumes game sessions."""
 
 from __future__ import annotations
 
@@ -18,8 +13,8 @@ from whodunit.world.models import Difficulty
 
 
 def discover_cases(cases_dir: Path) -> dict[str, CaseBundle]:
-    """Every valid case directory under ``cases_dir`` (hand-written ones, and generated
-    drafts one level down in ``cases_dir/generated``), by case id."""
+    """Every valid case directory under ``cases_dir`` (hand-written ones, and generated drafts one
+    level down in ``cases_dir/generated``), by case id."""
     cases = {}
     paths = sorted(
         {p.parent for p in [*cases_dir.glob("*/case.json"), *cases_dir.glob("*/*/case.json")]}
@@ -97,8 +92,8 @@ class SessionManager:
             )
 
     def adopt(self, session: GameSession) -> None:
-        """Track a session created elsewhere (an arena run), so it can be saved and its
-        replay opened like any other game."""
+        """Track a session created elsewhere (an arena run), so it can be saved and its replay
+        opened like any other game."""
         self._live[session.id] = session
 
     def forget(self, session_id: str) -> None:

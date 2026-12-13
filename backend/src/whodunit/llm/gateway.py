@@ -37,7 +37,7 @@ class Attempt(BaseModel):
 
 
 class LLMResponse[T: BaseModel](BaseModel):
-    """What a gateway returns. ``parsed`` is set when a response_model was requested."""
+    """What a gateway returns."""
 
     role: Role
     model: str
@@ -83,11 +83,7 @@ class LLMGateway(Protocol):
         response_model: type[T] | None = None,
         max_tokens: int | None = None,
     ) -> LLMResponse[T]:
-        """Run one completion for ``role``.
-
-        With ``response_model``, the model is asked for JSON matching that schema, and the
-        reply is validated into ``LLMResponse.parsed`` (StructuredOutputError if it fails).
-        """
+        """Run one completion for ``role``."""
         ...
 
 

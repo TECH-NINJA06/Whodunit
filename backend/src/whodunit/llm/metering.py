@@ -1,6 +1,5 @@
-"""A gateway wrapper that counts what a job costs: calls, tokens and wall time, per role
-and per model. The verifier reports this per case (spec: track cost per verified case).
-"""
+"""A gateway wrapper that counts what a job costs: calls, tokens and wall time, per role and per
+model."""
 
 from __future__ import annotations
 

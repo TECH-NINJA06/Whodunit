@@ -20,19 +20,14 @@ class InvalidWorldError(ValueError):
 
 
 def parse_world(data: dict[str, Any] | str | bytes) -> WorldState:
-    """Schema validation only. Raises pydantic.ValidationError on bad shape or types."""
+    """Schema validation only."""
     if isinstance(data, str | bytes):
         return WorldState.model_validate_json(data)
     return WorldState.model_validate(data)
 
 
 def load_world(source: str | Path | dict[str, Any], *, check: bool = True) -> WorldState:
-    """Load a world from a JSON file path or a dict, then check every invariant.
-
-    Raises pydantic.ValidationError for schema problems and InvalidWorldError for
-    invariant violations. Pass ``check=False`` to get a parsed but unchecked world
-    (useful when you want to inspect or report the violations yourself).
-    """
+    """Load a world from a JSON file path or a dict, then check every invariant."""
     if isinstance(source, dict):
         world = parse_world(source)
     else:

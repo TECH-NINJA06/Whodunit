@@ -1,12 +1,4 @@
-"""Truth labelling: compare a claim with the world state.
-
-Returns True (the world confirms it), False (the world contradicts it) or None (the world
-does not say). The timeline is not continuous: between events a character's location is
-unknown, so many claims are honestly None.
-
-Truth values are stored on claims for the evaluator, the verifier and the replay. They
-are never put in a suspect's prompt.
-"""
+"""Truth labelling: compare a claim with the world state."""
 
 from __future__ import annotations
 

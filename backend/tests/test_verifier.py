@@ -61,8 +61,8 @@ def actions_left(messages):
 
 
 def detective_policy(blackwood, *, killer_for, spend=18):
-    """Search the study twice, then question until `spend` actions are used, then accuse
-    whoever `killer_for(profile_text)` names, citing the pantry key."""
+    """Search the study twice, then question until `spend` actions are used, then accuse whoever
+    `killer_for(profile_text)` names, citing the pantry key."""
     method = blackwood.world.case.method  # by text: option numbers differ per session
     motive = blackwood.world.case.motive
 
@@ -91,9 +91,6 @@ def gateway(blackwood, **kw):
         extractor=no_claims,
         detective=detective_policy(blackwood, **kw),
     )
-
-
-# --- one detective ------------------------------------------------------------------------
 
 
 def test_a_detective_plays_a_whole_game(blackwood):
@@ -154,9 +151,6 @@ def test_names_resolve_to_ids():
     assert _pick("poison in the brandy", ("a knife", "poison in the brandy decanter")) == (
         "poison in the brandy decanter"
     )
-
-
-# --- the verifier ------------------------------------------------------------------------
 
 
 def test_band_outcome_decides_early_only_when_certain():

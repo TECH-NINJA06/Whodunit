@@ -1,23 +1,5 @@
-"""Killer framing on Hard (spec: "Killer, question about the crime window: lie; on Hard,
-redirect suspicion toward a framed suspect").
-
-The plan is made in code, once per session, from the ground truth:
-
-* **Target.** An innocent suspect who will tell the truth about the crime window, so the
-  frame can be caught. A target whose own cover story lies about that time would blur
-  the frame into their own secret. Preferred: someone a third party can vouch for then
-  (the frame is breakable by testimony), then someone with a grudge against the victim
-  (the frame is believable).
-* **How.** If the killer's own story puts them somewhere with a line of sight to the
-  scene or a room beside it at the time of the murder, the frame is a *false sighting*:
-  "I saw Dr Vane in the hall at 21:35". It joins the killer's cover story as a planned
-  lie, so the consistency engine keeps it straight from then on, and the replay marks it
-  false. Otherwise the killer only *insinuates*: they steer suspicion toward the target
-  without stating any new fact, which nothing can contradict and nothing can leak.
-
-The frame is a lie told by the killer, never evidence, so the solvability proof still
-holds: nothing left by the crime points at the target.
-"""
+"""Killer framing on Hard (spec: "Killer, question about the crime window: lie; on Hard, redirect
+suspicion toward a framed suspect")."""
 
 from __future__ import annotations
 
@@ -128,9 +110,6 @@ def frame_directive(world: WorldState, frame: Frame) -> str:
     )
 
 
-# --- helpers ----------------------------------------------------------------------------
-
-
 def _lies_about(world: WorldState, cover: CoverStory, window: tuple[int, int]) -> bool:
     for claim in cover.claims:
         s = span(world, claim)
@@ -155,8 +134,8 @@ def _vouched_for(world: WorldState, suspect_id: str, window: tuple[int, int]) ->
 def _sighting(
     world: WorldState, cover: CoverStory | None, target: str, at: str, scene: str
 ) -> CoverClaim | None:
-    """A false sighting of the target near the scene, seen from where the killer's story
-    places them at that time; None when the story allows no line of sight."""
+    """A false sighting of the target near the scene, seen from where the killer's story places
+    them at that time; None when the story allows no line of sight."""
     if cover is None:
         return None
     killer = world.case.killer_id

@@ -22,9 +22,6 @@ def test_valid_case_has_no_violations(manor_data):
     assert check_world(parse_world(manor_data)) == []
 
 
-# --- mutations ---------------------------------------------------------------------
-
-
 def duplicate_event(d: Data) -> None:
     d["events"].append(copy.deepcopy(d["events"][0]))
 
@@ -232,14 +229,11 @@ def test_violations_come_back_in_stage_order(manor_data):
     assert stages == sorted(stages, key=list(Stage).index)
 
 
-# --- properties --------------------------------------------------------------------
-
-
 @settings(max_examples=200, deadline=None)
 @given(start=st.integers(0, 6 * 60), duration=st.integers(0, 90))
 def test_double_presence_reported_iff_intervals_overlap(start, duration):
-    """Drop the maid into the kitchen at a random time; it must clash exactly when it
-    overlaps one of her other events (garden 20:45-21:15, study 22:40-22:45)."""
+    """Drop the maid into the kitchen at a random time; it must clash exactly when it overlaps one
+    of her other events (garden 20:45-21:15, study 22:40-22:45)."""
     data = copy.deepcopy(_MANOR_RAW)
     world_clock = parse_world(data).clock
     t_start = world_clock.to_wall(start)

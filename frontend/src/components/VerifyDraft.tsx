@@ -6,9 +6,7 @@ import { type Job, api } from "@/lib/api";
 
 import { Dots } from "./bits";
 
-/** Send a draft to the Verifier: simulated detectives play it, and if their solve rate
- * fits the difficulty band it joins the pool as verified. Runs on the local model, so it
- * is free but slow (about an hour). */
+/** Send a draft to the Verifier; it joins the pool as verified if the detectives' solve rate fits. */
 export function VerifyDraft({ caseId, onDone }: { caseId: string; onDone: () => void }) {
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);

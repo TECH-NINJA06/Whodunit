@@ -1,25 +1,4 @@
-"""Claims: atomic, structured statements extracted from what a suspect says.
-
-A claim's content (``ClaimSpec``) is shared by three things:
-  * cover-story claims a suspect plans before questioning,
-  * claims the extractor pulls out of a reply,
-  * claims committed to the store, which add bookkeeping (``Claim``).
-
-The spec's ``denies`` predicate is represented as ``modality="denied"`` on an ordinary
-claim: "I never entered the study" is ``located_at study, denied``. That makes every
-denial conflict the same rule: an asserted and a denied claim about the same fact.
-
-Object meaning per predicate:
-    located_at    object = location id, or several joined by "|" for vague places
-                  ("around the kitchen" -> "kitchen|pantry")
-    with          object = character id
-    saw           object = character id seen; location_id = where they were seen
-    heard         object = short description of the sound or speech
-    did           object = short canonical action ("polish silver", "pour brandy")
-    relationship  object = character id; detail = kind ("niece", "sweetheart")
-    knows_of      object = short canonical fact ("audit", "will change")
-Times are case-clock wall times; None means "at some point tonight" (unspecified).
-"""
+"""Claims: atomic, structured statements extracted from what a suspect says."""
 
 from __future__ import annotations
 
@@ -78,7 +57,7 @@ class ClaimSpec(BaseModel):
 
     @property
     def timed(self) -> bool:
-        """Has any time. "Until ten" has only an end: it means up to 22:00."""
+        """Has any time."""
         return self.t_start is not None or self.t_end is not None
 
 
@@ -94,7 +73,7 @@ class Claim(ClaimSpec):
     free_form: bool = False
     """Did not fit the vocabulary; only the LLM judge can check it."""
     truth_value: bool | None = Field(default=None)
-    """Filled by comparing with the world state. Never shown to the speaking agent."""
+    """Filled by comparing with the world state."""
 
     def spec(self) -> ClaimSpec:
         return ClaimSpec.model_validate(self.model_dump(include=set(ClaimSpec.model_fields)))
@@ -105,8 +84,8 @@ _SUFFIX = re.compile(r"(ing|ed|es|s)$")
 
 
 def normalize_phrase(text: str) -> str:
-    """Crude canonical form for short action/fact phrases: lowercase, no stopwords,
-    light stemming, sorted words. 'Polished the silver' == 'polishing silver'."""
+    """Crude canonical form for short action/fact phrases: lowercase, no stopwords, light stemming,
+    sorted words."""
     words = re.findall(r"[a-z]+", text.lower())
     stems = sorted({_SUFFIX.sub("", w) or w for w in words if w not in _STOP})
     return " ".join(stems)

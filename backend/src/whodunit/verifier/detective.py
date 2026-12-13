@@ -1,16 +1,4 @@
-"""Simulated detectives (spec: Verifier, N detective agents with different strategies).
-
-A detective plays a real GameSession: the same rules, budget and suspects a person gets.
-Each step it reads its notebook (the case file, evidence found, what every suspect has
-claimed, contradictions spotted) and chooses one move. Bookkeeping a careful player does
-for free is done in code: every item found is examined and every claim is pinned, so the
-board's contradiction hints appear. At the end it accuses and names the clues that
-convinced it, which is how the verifier tells clue paths apart.
-
-A move the model gets wrong (unknown target, an unaffordable search, a failed call) is
-noted in the notebook; two in a row and a fallback move is played instead. Fallbacks use
-only what the detective can see, never the hidden truth.
-"""
+"""Simulated detectives (spec: Verifier, N detective agents with different strategies)."""
 
 from __future__ import annotations
 
@@ -146,8 +134,8 @@ class DetectiveRun:
 MAX_REPLY_CHARS = 240
 RECENT_ACTIONS = 6
 EARLY_ACCUSE_FRACTION = 0.25
-"""An accusation before this much of the budget is spent is sent back once: a careful
-player does not accuse on a hunch."""
+"""An accusation before this much of the budget is spent is sent back once: a careful player does
+not accuse on a hunch."""
 
 
 class Detective:
@@ -163,8 +151,8 @@ class Detective:
         max_steps: int | None = None,
         session: GameSession | None = None,
     ):
-        """Pass ``session`` to play one the caller owns (the arena registers it with the
-        server, so its replay can be opened like any other game)."""
+        """Pass ``session`` to play one the caller owns (the arena registers it with the server, so
+        its replay can be opened like any other game)."""
         self.bundle = bundle
         self.world = bundle.world
         self.gateway = gateway
@@ -187,8 +175,8 @@ class Detective:
         """How hard the detective has worked each suspect (a confrontation counts double)."""
         self.last_target: dict[str, int] = {}
         self.rng = random.Random(self.session.id)
-        """For accusation parts the model leaves unclear: never a fixed default, which could
-        line up with the truth (a case listing the true method first)."""
+        """For accusation parts the model leaves unclear: never a fixed default, which could line
+        up with the truth (a case listing the true method first)."""
         self.run = DetectiveRun(
             profile=profile,
             solved=False,
@@ -201,8 +189,6 @@ class Detective:
             found_evidence=[],
             session_id=self.session.id,
         )
-
-    # --- the game loop -----------------------------------------------------------------
 
     async def play(self) -> DetectiveRun:
         bad_streak = 0
@@ -359,8 +345,6 @@ class Detective:
                 out.append(token)
         return list(dict.fromkeys(out))
 
-    # --- fallbacks (only what the detective can see) -----------------------------------
-
     def _fallback(self) -> Move:
         s = self.session
         unsearched = [loc.id for loc in self.case.locations if s.searches[loc.id] == 0]
@@ -384,10 +368,8 @@ class Detective:
         return Move(action="accuse")
 
     def _most_suspicious(self) -> str:
-        """Who the detective's own work points at, when its verdict names nobody: most
-        contradicted claims, then most questioned and confronted, then most recent. Never
-        the suspect list order, which could line up with the truth; with nothing to go on
-        at all, a random suspect."""
+        """Who the detective's own work points at, when its verdict names nobody: most contradicted
+        claims, then most questioned and confronted, then most recent."""
         speaker = {
             self.claim_tags[tag]: sid
             for sid, items in self.claims_by_suspect.items()
@@ -401,8 +383,6 @@ class Detective:
         if not contradicted and not self.focus:
             return self.rng.choice(ids)
         return max(ids, key=lambda k: (contradicted[k], self.focus[k], self.last_target.get(k, -1)))
-
-    # --- prompts -----------------------------------------------------------------------
 
     def _system(self) -> str:
         return (
@@ -472,8 +452,6 @@ class Detective:
             '"motive": <number>, "key_clues": ["<id or tag>", ...], "reasoning": "<two '
             'sentences>"}'
         )
-
-    # --- resolution --------------------------------------------------------------------
 
     def _resolve_suspect(self, value: str | None, *, strict: bool = True) -> str | None:
         hit = _resolve(value, [(c.id, c.name) for c in self.case.suspects])

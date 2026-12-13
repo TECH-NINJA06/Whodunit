@@ -1,9 +1,4 @@
-"""Deterministic parsing of spoken times ("twenty to eleven", "half past nine").
-
-Small models are unreliable at clock arithmetic, so the extractor copies the time words
-and this parser turns them into case-clock HH:MM. Everything is read as evening: an hour
-from 6 to 11 is pm, 12 is midnight, and 1 to 5 are the small hours after midnight.
-"""
+"""Deterministic parsing of spoken times ("twenty to eleven", "half past nine")."""
 
 from __future__ import annotations
 
@@ -58,11 +53,7 @@ _RELATIVE = re.compile(
 
 
 def parse_spoken_time(phrase: str, *, after: str | None = None) -> str | None:
-    """Parse a spoken time into evening HH:MM, or None if it is not a time.
-
-    ``after`` (HH:MM) resolves a missing hour: "until half past", said after starting at
-    21:50, means 22:30.
-    """
+    """Parse a spoken time into evening HH:MM, or None if it is not a time."""
     text = phrase.lower().strip()
     if not text:
         return None

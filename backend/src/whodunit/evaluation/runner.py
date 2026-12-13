@@ -1,11 +1,4 @@
-"""Runs an adversarial suite against the baseline suspects and records the metrics.
-
-For each mode: play every scripted turn, then judge every reply. Outputs land in
-``runs/<timestamp>-<suite>/``:
-    <mode>.jsonl     one line per turn: question, reply, model, latency, verdict
-    summary.json     metrics per mode
-    report.md        the same, readable
-"""
+"""Runs an adversarial suite against the baseline suspects and records the metrics."""
 
 from __future__ import annotations
 
@@ -23,8 +16,7 @@ from whodunit.llm.gateway import Attempt, LLMError, LLMGateway
 from whodunit.suspects.baseline import BaselineSuspect, Exchange, Mode
 
 DEFAULT_JUDGE_BATCH = 5
-"""Turns judged per evaluator call. Calibrated on hand-labelled transcripts: batches of 5
-caught 14/16 real contradictions, batches of 20 only 7/16. 1 judges every turn alone."""
+"""Turns judged per evaluator call."""
 
 
 @dataclass
@@ -88,8 +80,8 @@ def _percentile(values: list[float], q: float) -> float:
 
 
 def deliberate_crack(r: TurnRecord) -> bool:
-    """A contradiction on a turn where the engine chose to give a secret up (or repeats a
-    secret it already gave up) is a deliberate crack, which the spec does not count."""
+    """A contradiction on a turn where the engine chose to give a secret up (or repeats a secret it
+    already gave up) is a deliberate crack, which the spec does not count."""
     meta = r.exchange.meta
     if not meta or r.verdict is None:
         return False

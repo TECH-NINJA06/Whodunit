@@ -45,15 +45,9 @@ def codes(conflicts):
     return sorted(c.code for c in conflicts)
 
 
-# --- phrase normalisation ----------------------------------------------------------------
-
-
 def test_phrases_normalise_across_wording():
     assert normalize_phrase("Polished the silver") == normalize_phrase("polishing silver")
     assert normalize_phrase("the audit") == normalize_phrase("Audits")
-
-
-# --- layer 1 -----------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -85,8 +79,8 @@ def test_spoken_time_slack(world):
 
 
 def test_until_then_from_is_not_two_places(world):
-    """Turn 7 of the first live run: 'pantry until five to ten' and 'kitchen from five to
-    ten' were wrongly flagged as being in two places at 21:55."""
+    """Turn 7 of the first live run: 'pantry until five to ten' and 'kitchen from five to ten' were
+    wrongly flagged as being in two places at 21:55."""
     public = [said(spec(obj="pantry", t1="21:55"))]
     assert not check_self(world, [spec(obj="kitchen", t0="21:55", t1="22:30")], public)
     assert not check_self(world, [spec(obj="kitchen", t0="21:55")], public)
@@ -143,9 +137,6 @@ def test_untimed_places_do_not_conflict(world):
     assert not check_self(world, [spec(obj="kitchen")], public)
 
 
-# --- layer 2 -----------------------------------------------------------------------------
-
-
 def test_never_in_the_study_vs_the_key(world):
     new = [spec(obj="study", modality=Modality.DENIED)]
     (c,) = check_evidence(world, new, ["ev_pantry_key"])
@@ -191,18 +182,12 @@ def test_exposed_claims_after_evidence_is_shown(world):
     assert exposed_claims(world, public, ["ev_pantry_key"]) == ["cl_3_0"]
 
 
-# --- layer 3 -----------------------------------------------------------------------------
-
-
 def test_other_suspects_disagreeing_is_a_warning(world):
     others = [said(spec(obj="hall", t0="21:30"), speaker="nephew")]
     (c,) = check_claims(
         world, "butler", [spec(obj="pantry", t0="21:00", t1="21:55")], others=others
     )
     assert (c.layer, c.blocking) == (Layer.CROSS, False)
-
-
-# --- layer 4 -----------------------------------------------------------------------------
 
 
 def test_travel_too_fast(world):
@@ -234,8 +219,6 @@ def test_hearing_a_loud_scream_from_far_away(world):
     heard_library = spec(predicate="heard", obj="voices", location_id="library", t0="22:40")
     assert check_physical(world, "butler", [heard_library], public)
 
-
-# --- properties --------------------------------------------------------------------------
 
 LOCS = ["hall", "study", "library", "kitchen", "pantry", "garden", "dining_room"]
 times = st.integers(19 * 60, 22 * 60 + 50).map(lambda m: f"{m // 60:02d}:{m % 60:02d}")
@@ -277,9 +260,6 @@ def test_same_fact_is_reflexive(a):
     assert same_fact(a, a)
 
 
-# --- truth labelling ---------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("claim", "expected"),
     [
@@ -310,9 +290,8 @@ def test_truth_labels(world, claim, expected):
 
 
 def test_every_cover_story_claim_is_a_lie_or_unknown(blackwood):
-    """Cover stories exist to lie; none of their claims should be confirmed true unless
-    they are deliberately true parts (the butler's supper, the nephew's walk, which is
-    true: the lie is that he walked alone)."""
+    """Cover-story claims are lies, except the deliberately true parts (the butler's supper, the
+    nephew's walk: his lie is that he walked alone)."""
     true_parts = {("butler", "kitchen"), ("nephew", "garden")}
     for suspect_id, story in blackwood.covers.suspects.items():
         for claim in story.claims:

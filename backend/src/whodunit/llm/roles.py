@@ -2,11 +2,7 @@ from enum import StrEnum
 
 
 class Role(StrEnum):
-    """Every LLM call in the system is made on behalf of one role.
-
-    Each role has its own ordered model chain (see :class:`whodunit.config.Settings`), so
-    roles can be benchmarked and swapped independently.
-    """
+    """Every LLM call in the system is made on behalf of one role."""
 
     DIRECTOR = "director"  # case generation
     PLANNER = "planner"  # cover-story planning

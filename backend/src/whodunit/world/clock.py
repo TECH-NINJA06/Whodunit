@@ -1,12 +1,4 @@
-"""The case clock.
-
-A case's timeline is one evening that may run past midnight (e.g. 18:00 -> 01:30), so
-"HH:MM" strings do not sort correctly on their own. The clock maps every wall time to
-minutes since the start of the evening; any wall time earlier than ``start`` is read as
-belonging to the next day.
-
-All interval logic in the engine works on these integer minutes.
-"""
+"""The case clock."""
 
 from __future__ import annotations
 
@@ -42,10 +34,10 @@ class CaseClock(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     start: WallTime = "18:00"
-    """Start of the evening. Wall times before this are read as the next day."""
+    """Start of the evening."""
 
     step_minutes: int = Field(default=5, ge=1, le=60)
-    """One time step. Travel between non-adjacent locations costs one step per extra hop."""
+    """One time step."""
 
     def to_minutes(self, t: str) -> int:
         """Minutes since ``start``; always in [0, 1440)."""
@@ -63,11 +55,7 @@ class CaseClock(BaseModel):
 
 
 class Interval(BaseModel):
-    """A half-open interval [start, end) in clock minutes.
-
-    A point event (t_start == t_end) occupies its own minute, so it still collides with
-    anything else happening in that minute.
-    """
+    """A half-open interval [start, end) in clock minutes."""
 
     model_config = ConfigDict(frozen=True)
 

@@ -1,13 +1,4 @@
-"""Client-side request and token caps per model, so free-tier limits are never exceeded.
-
-Provider free tiers are enforced per project and per day (Gemini's daily count resets at
-midnight Pacific). This guard keeps our own count, persisted to a small JSON file so
-separate runs share it, and refuses to send a request that would go over a cap. A model
-at its cap is skipped in the chain exactly like a model without a key.
-
-It cannot make a billing-enabled project free: Google bills every request on a project
-with a linked billing account. It does bound how much is ever sent.
-"""
+"""Client-side request and token caps per model, so free-tier limits are never exceeded."""
 
 from __future__ import annotations
 
@@ -58,15 +49,11 @@ class QuotaGuard:
         self._window = window_s
         self._state: dict[str, dict] = self._load()
 
-    # --- limits ------------------------------------------------------------------------
-
     def limits_for(self, model: str) -> Limits | None:
         if model in self._limits:
             return self._limits[model]
         provider = model.split("/", 1)[0]
         return self._defaults.get(provider)
-
-    # --- state -------------------------------------------------------------------------
 
     def _load(self) -> dict[str, dict]:
         if self._path and self._path.exists():
@@ -94,8 +81,6 @@ class QuotaGuard:
         now = self._clock()
         entry["recent"] = [r for r in entry["recent"] if now - r[0] < self._window]
         return entry
-
-    # --- checks ------------------------------------------------------------------------
 
     def skip_reason(self, model: str, est_tokens: int = 0) -> str | None:
         limits = self.limits_for(model)
@@ -125,7 +110,7 @@ class QuotaGuard:
         return max(0.0, oldest + self._window - self._clock())
 
     def record(self, model: str, tokens: int) -> None:
-        """Count a request as sent. Called before sending, so failures still count."""
+        """Count a request as sent."""
         if self.limits_for(model) is None:
             return
         e = self._entry(model)

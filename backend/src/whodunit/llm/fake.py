@@ -1,4 +1,4 @@
-"""A scripted gateway for tests and offline runs. No network, fully deterministic."""
+"""A scripted gateway for tests and offline runs."""
 
 from __future__ import annotations
 
@@ -23,12 +23,7 @@ class RecordedCall:
 
 
 class FakeGateway:
-    """Returns queued replies per role, in order, and records every call.
-
-    A reply can be a string, a pydantic model (serialised to JSON), or a function of the
-    messages that returns either. Running out of replies for a role raises LLMError, so a
-    test fails loudly instead of silently reusing a stale reply.
-    """
+    """Returns queued replies per role, in order, and records every call."""
 
     def __init__(self, replies: dict[Role, list[Reply]] | None = None):
         self._queues: dict[Role, deque[Reply]] = defaultdict(deque)

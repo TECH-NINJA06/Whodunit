@@ -1,14 +1,5 @@
-"""The Director: generates a complete, checked case in stages (spec: Director and verifier
-loop, generation stages).
-
-    premise -> cast -> map -> beats (CP-SAT timeline) -> evidence -> cover stories -> accusation
-
-Each stage asks the model for a small structured draft, validates and repairs it in code,
-and retries with the exact problems as feedback. The finished case is assembled into the
-same world-state format as the hand-written cases and checked with every validator the
-project has (invariants, cover-story consistency, accusation choices). It is written as a
-case directory with status ``draft``; Phase 5's Verifier promotes it to the playable pool.
-"""
+"""The Director: generates a complete, checked case in stages (spec: Director and verifier loop,
+generation stages)."""
 
 from __future__ import annotations
 
@@ -171,8 +162,6 @@ class Director:
         """Optional ``async (line: str) -> None`` called as each stage starts and retries."""
         self._world: WorldState | None = None
 
-    # --- public ------------------------------------------------------------------------
-
     async def generate(
         self, *, seed: int | None = None, theme: str | None = None
     ) -> GenerationResult:
@@ -207,8 +196,6 @@ class Director:
             result.error = str(exc)
         result.elapsed_s = round(time.perf_counter() - started, 1)
         return result
-
-    # --- stage runner --------------------------------------------------------------------
 
     async def _stage(
         self,
@@ -253,8 +240,6 @@ class Director:
             feedback = problems
         raise GenerationError(name, feedback)
 
-    # --- 1. premise --------------------------------------------------------------------
-
     async def _premise(self, plan: _Plan, result: GenerationResult) -> None:
         theme = plan.theme or "a closed circle of suspects in an isolated house, any era"
         prompt = f"""Design the premise of a new murder mystery.
@@ -284,8 +269,6 @@ describe the traces in it: players choose the method from a list, and detail wou
             result, "premise", PremiseDraft, prompt, accept, max_tokens=2_000
         )
         plan.victim_id = slug(plan.premise.victim_name.split()[-1], "victim")
-
-    # --- 2. cast -----------------------------------------------------------------------
 
     async def _cast(self, plan: _Plan, result: GenerationResult) -> None:
         p = plan.premise
@@ -332,8 +315,6 @@ Give 5 to 10 relationships between suspects, or with the victim (use id "{plan.v
 
         plan.cast = await self._stage(result, "cast", CastDraft, prompt, accept)
         plan.killer_id = next(s.id for s in plan.cast.suspects if s.is_killer)
-
-    # --- 3. map ------------------------------------------------------------------------
 
     async def _map(self, plan: _Plan, result: GenerationResult) -> None:
         p = plan.premise
@@ -386,8 +367,6 @@ one room into another. Choose the crime room. Room ids are lowercase_snake_case.
         plan.adjacency = adjacency
         plan.visibility = visibility
         plan.crime_room = crime
-
-    # --- 4. beats + CP-SAT ---------------------------------------------------------------
 
     async def _beats(self, plan: _Plan, result: GenerationResult) -> None:
         p, cast = plan.premise, plan.cast
@@ -526,8 +505,6 @@ Times are approximate: a solver will fix exact times so nobody is in two places 
             result, "beats", BeatsDraft, prompt, accept, max_tokens=6_000
         )
 
-    # --- 5. evidence -------------------------------------------------------------------
-
     async def _evidence(self, plan: _Plan, result: GenerationResult) -> None:
         wall = plan.clock.to_wall
         listing = "\n".join(
@@ -621,8 +598,6 @@ Use a different id for every item."""
         plan.evidence, self._world = await self._stage(
             result, "evidence", EvidenceSetDraft, prompt, accept
         )
-
-    # --- assembly ----------------------------------------------------------------------
 
     def _assemble(self, plan: _Plan, covers: CoverStories | None = None) -> WorldState:
         p, cast, clock = plan.premise, plan.cast, plan.clock
@@ -763,13 +738,11 @@ Use a different id for every item."""
             raise GenerationError("assembly", [str(v) for v in violations])
         return world
 
-    # --- 6. cover stories: planned by code, phrased by the planner ------------------------
-
     async def _covers(
         self, plan: _Plan, world: WorldState, result: GenerationResult
     ) -> CoverStories:
-        """Code plans each alibi so it is valid by construction; the planner model only
-        puts the planned claims into the suspect's own words."""
+        """Code plans each alibi so it is valid by construction; the planner model only puts the
+        planned claims into the suspect's own words."""
         stories = {}
         for s in plan.cast.suspects:
             planned = plan_cover(world, s.id, self._guarded(world, s.id))
@@ -836,8 +809,8 @@ how {s.name} should hold this story under questioning.
         return CoverStories.model_validate({"case_id": world.case.id, "suspects": stories})
 
     def _guarded(self, world: WorldState, suspect_id: str):
-        """Events a cover story must hide: the suspect's own secret events, and for the
-        killer the crime and the approach. Shared scenes (a dinner) are not secret."""
+        """Events a cover story must hide: the suspect's own secret events, and for the killer the
+        crime and the approach."""
         out = []
         for sec in world.secrets_of(suspect_id):
             for event_id in sec.related_event_ids:
@@ -855,8 +828,6 @@ how {s.name} should hold this story under questioning.
                 ):
                     out.append(e)
         return out
-
-    # --- 7. accusation -----------------------------------------------------------------
 
     async def _accusation(
         self, plan: _Plan, world: WorldState, result: GenerationResult
@@ -897,8 +868,6 @@ a plain phrase of 3 to 8 words in exactly the same style as the true one, everyd
         return AccusationOptions(
             case_id=world.case.id, methods=tuple(methods), motives=tuple(motives)
         )
-
-    # --- output ------------------------------------------------------------------------
 
     def _write(self, bundle: CaseBundle, result: GenerationResult) -> None:
         bundle.path.mkdir(parents=True, exist_ok=True)

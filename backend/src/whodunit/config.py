@@ -1,9 +1,4 @@
-"""Runtime settings, read from environment variables (prefix ``WHODUNIT_``) or ``.env``.
-
-Each role has an ordered chain of LiteLLM model strings, comma-separated. The gateway
-tries them in order and falls through on failure. Defaults: local Ollama first (free,
-private), then Groq, then Gemini. Providers without an API key are skipped.
-"""
+"""Runtime settings, read from environment variables (prefix ``WHODUNIT_``) or ``.env``."""
 
 from __future__ import annotations
 
@@ -16,17 +11,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from whodunit.llm.quota import Limits
 from whodunit.llm.roles import Role
 
-# Conservative caps that stay under Gemini's free tier. Google publishes the exact
-# per-project numbers at https://aistudio.google.com/rate-limit; they change, and they are
-# lower for preview models. Raise these only to match what that page shows for your project.
+# Conservative caps that stay under Gemini's free tier.
 GEMINI_FREE_TIER_CAPS: dict[str, Limits] = {
     "gemini/gemini-3.5-flash": Limits(rpm=5, rpd=20, tpm=100_000),
     "gemini/gemini-3.5-flash-lite": Limits(rpm=10, rpd=100, tpm=100_000),
 }
 GEMINI_UNKNOWN_MODEL_CAPS = Limits(rpm=5, rpd=20, tpm=100_000)
-# Groq's free plan never bills (it only returns 429s), but pacing to its published
-# limits for the gpt-oss models (30/min, 1,000/day, 8,000 tokens/min) avoids rate-limit
-# churn. The token estimate covers input only, so 429s can still happen and are handled.
+# Groq's free plan never bills; pacing to its limits just avoids 429 churn.
 GROQ_FREE_PLAN_CAPS = Limits(rpm=30, rpd=1_000, tpm=8_000)
 
 LOCAL = "ollama_chat/qwen3.5:4b"
@@ -37,13 +28,9 @@ GEMINI_SMALL = "gemini/gemini-3.5-flash-lite"
 
 _STRONG_CHAIN = f"{LOCAL},{GROQ_STRONG},{GEMINI_STRONG}"
 _SMALL_CHAIN = f"{LOCAL},{GROQ_SMALL},{GEMINI_SMALL}"
-# Claim extraction is the consistency engine's biggest risk. On the labelled set the local
-# 4B model reached 41% recall; Groq gpt-oss-20b reached 88% at 86% precision. So extraction
-# goes hosted first and falls back to local only when the hosted models are unavailable.
+# Hosted first: extraction recall was 88% on Groq gpt-oss-20b vs 41% on the local 4B.
 _EXTRACTOR_CHAIN = f"{GROQ_SMALL},{GEMINI_SMALL},{LOCAL}"
-# The evaluator measures the other roles, so it uses strong hosted models only; a 4B
-# local judge makes the metrics noisy. Gemini Flash comes first because a whole transcript
-# fits in one call there, while a long judge prompt can exceed Groq's 8k tokens/minute.
+# Hosted only: a 4B local judge makes the metrics noisy.
 _EVALUATOR_CHAIN = f"{GEMINI_STRONG},{GEMINI_SMALL},{GROQ_STRONG}"
 
 
@@ -80,7 +67,7 @@ class Settings(BaseSettings):
     """Passed to hosted reasoning models (gpt-oss, Gemini); dropped where unsupported."""
 
     quotas: dict[str, Limits] = Field(default_factory=lambda: dict(GEMINI_FREE_TIER_CAPS))
-    """Hard client-side caps per model. Override with WHODUNIT_QUOTAS as JSON."""
+    """Hard client-side caps per model."""
     provider_default_quotas: dict[str, Limits] = Field(
         default_factory=lambda: {
             "gemini": GEMINI_UNKNOWN_MODEL_CAPS,
@@ -92,9 +79,9 @@ class Settings(BaseSettings):
     """Where request counts are kept, so separate runs share one daily count."""
 
     database_url: str | None = None
-    """Postgres for claims, finished sessions and ratings. None: in memory."""
+    """Postgres for claims, finished sessions and ratings."""
     redis_url: str | None = None
-    """Redis for live session state. None: in memory."""
+    """Redis for live session state."""
     cases_dir: str = "cases"
 
     llm_max_tokens: int = Field(default=4_000, ge=1)

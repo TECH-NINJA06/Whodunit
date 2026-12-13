@@ -1,5 +1,4 @@
-"""What each Director stage asks the model to return. Deliberately small and lenient;
-code validates, repairs what it safely can, and sends the rest back as feedback."""
+"""What each Director stage asks the model to return."""
 
 from __future__ import annotations
 

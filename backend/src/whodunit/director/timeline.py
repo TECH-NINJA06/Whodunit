@@ -1,15 +1,4 @@
-"""The Director's timeline solver (spec: OR-Tools CP-SAT rejects impossible schedules).
-
-The LLM proposes story beats with rough times; CP-SAT assigns exact minutes so that,
-by construction:
-  * nobody is in two places at once, and walking between rooms takes its time;
-  * no one else can see the crime being committed;
-  * the victim is alive until the body is found;
-  * the discovery comes at least 20 minutes after the crime;
-while staying as close as possible to the story's own timing.
-
-Witnesses are then computed by code from the sightlines, never written by the model.
-"""
+"""The Director's timeline solver (spec: OR-Tools CP-SAT rejects impossible schedules)."""
 
 from __future__ import annotations
 

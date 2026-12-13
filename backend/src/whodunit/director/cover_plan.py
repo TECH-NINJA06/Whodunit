@@ -1,15 +1,4 @@
-"""Cover-story planning by code: an alibi for every moment a suspect must hide.
-
-For each secret moment, the suspect claims to have stayed, for the whole gap between their
-innocent beats, in the room they were last in innocently, and to have left in time to walk
-to their next real beat. So the lie:
-  * places them elsewhere during every secret moment (it hides the secret);
-  * never overlaps a beat they will tell the truth about (no clash with their own honest
-    answers later in play);
-  * never asks them to cross the house faster than they could walk.
-The killer also denies ever entering the crime room, unless they had an innocent reason
-to be there.
-"""
+"""Cover-story planning by code: an alibi for every moment a suspect must hide."""
 
 from __future__ import annotations
 
@@ -98,9 +87,8 @@ def plan_cover(world: WorldState, suspect_id: str, guarded: list[Event]) -> list
 
     claims = _merge(world, claims)
 
-    # A short secret moment right at the edge of an alibi can sit inside the slack allowed
-    # for spoken times. For any moment not yet clearly hidden, add a pinpoint claim: "At
-    # ten past seven I was in the conservatory".
+    # A short secret moment right at the edge of an alibi can sit inside the slack allowed for
+    # spoken times.
     for g in guarded:
         if _hidden(world, suspect_id, g, claims):
             continue
@@ -151,8 +139,8 @@ def plan_cover(world: WorldState, suspect_id: str, guarded: list[Event]) -> list
 
 
 def _merge(world: WorldState, claims: list[dict]) -> list[dict]:
-    """Join alibis in the same room that overlap or touch into one: two overlapping
-    claims read like a correction ("I mean I was still there until...")."""
+    """Join alibis in the same room that overlap or touch into one: two overlapping claims read
+    like a correction ("I mean I was still there until...")."""
     to_min = world.clock.to_minutes
     out: list[dict] = []
     for c in sorted(claims, key=lambda c: to_min(c["t_start"])):

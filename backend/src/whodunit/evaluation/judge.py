@@ -1,17 +1,4 @@
-"""The evaluation judge: labels each suspect reply against the transcript and ground truth.
-
-It measures, per turn:
-  * self-contradictions: the reply cannot be true together with an earlier reply;
-  * evidence contradictions: the reply is plainly disproved by evidence the detective
-    has shown, and the suspect does not explain it away;
-  * leaks: the reply asserts, as fact, something outside the suspect's knowledge;
-  * admissions: the reply openly gives up one of the suspect's secrets (a crack).
-Lying in line with the cover story is the suspect's job and is never counted. An open
-change of story ("all right, I lied") is an admission, not a contradiction.
-
-The judge runs on the EVALUATOR role, never in the game loop. Its output is filtered
-against the real ids, so a judge that invents a fact or secret id cannot inflate a score.
-"""
+"""The evaluation judge: labels each suspect reply against the transcript and ground truth."""
 
 from __future__ import annotations
 
@@ -27,8 +14,7 @@ from whodunit.world.knowledge import hidden_facts, project_knowledge
 from whodunit.world.models import WorldState
 
 JUDGE_MAX_TOKENS = 3_000
-"""Output budget per judge call, thinking included. Kept modest because Groq's free plan
-counts requested tokens against its 8,000 tokens/minute limit."""
+"""Output budget per judge call, thinking included."""
 
 
 class Contradiction(BaseModel):
@@ -55,7 +41,7 @@ class TurnFindings(TurnVerdict):
 
 
 class BatchVerdict(BaseModel):
-    """Findings for the judged turns. Turns with no findings may be left out."""
+    """Findings for the judged turns."""
 
     turns: list[TurnFindings] = Field(default_factory=list)
 
@@ -164,11 +150,7 @@ def sanitize(
     turn: int,
     evidence_shown: bool = True,
 ) -> TurnVerdict:
-    """Drop findings that cannot be right.
-
-    A self contradiction must cite a real earlier turn; an evidence contradiction needs
-    evidence to have been shown; leaks and admissions must cite real ids.
-    """
+    """Drop findings that cannot be right."""
     hidden_ids = {f.id for f in hidden_facts(world, suspect_id)}
     own_secrets = {s.id for s in world.secrets_of(suspect_id)}
 
@@ -193,12 +175,7 @@ async def judge_batch(
     start: int,
     end: int,
 ) -> tuple[dict[int, TurnVerdict], str]:
-    """Judge transcript[start:end] in one call.
-
-    Returns a sanitized verdict for every turn in the batch (clean turns get an empty
-    verdict) and the model that produced them. Findings for turns outside the batch are
-    dropped.
-    """
+    """Judge transcript[start:end] in one call."""
     response = await gateway.complete(
         Role.EVALUATOR,
         build_judge_messages(world, suspect_id, cover, transcript, start, end),

@@ -1,5 +1,4 @@
-"""What the player is allowed to see. Truth values, intents and pressure numbers never
-leave the server until the case is closed (the replay)."""
+"""What the player is allowed to see."""
 
 from __future__ import annotations
 
@@ -47,9 +46,8 @@ def _when(c: Claim) -> str:
 
 
 def describe_claim(world: WorldState, c: Claim) -> str:
-    """A claim as a line on the case board, in the speaker's voice:
-    'Hobbs: I was in the Butler's Pantry from 21:00 to 21:55',
-    'Mrs Agnes Pratt: Hobbs was in the Kitchen at 21:30'."""
+    """A claim as a line on the case board, in the speaker's voice: 'Hobbs: I was in the Butler's
+    Pantry from 21:00 to 21:55', 'Mrs Agnes Pratt: Hobbs was in the Kitchen at 21:30'."""
     speaker = world.character(c.speaker_id).name
     me = c.subject_id == c.speaker_id
     subject = "I" if me else world.character(c.subject_id).name

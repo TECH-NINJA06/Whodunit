@@ -1,10 +1,4 @@
-"""A case directory bundles the world state with everything authored around it:
-
-cases/<name>/case.json            world state (required)
-cases/<name>/cover_stories.json   one cover story per suspect
-cases/<name>/accusation.json      method and motive choices for the accusation
-cases/<name>/suites/*.json        adversarial interrogation suites
-"""
+"""A case directory: case.json (world state), cover_stories.json, accusation.json, suites/."""
 
 from __future__ import annotations
 

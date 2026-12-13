@@ -1,16 +1,4 @@
-"""Knowledge projection: what one suspect actually knows (their private truth).
-
-A suspect knows:
-  * the public case file (victim, scene, time of discovery, who is in the house),
-  * the layout of the house,
-  * the events they took part in or witnessed,
-  * their own secrets and the relationships they hold.
-Nothing else from the world state is ever put in a suspect's prompt. In particular the
-Case root (killer, method, motive) is never part of a projection, so an innocent suspect
-cannot reveal the killer however the detective phrases the question.
-
-``hidden_facts`` is the complement, used by the evaluator to detect leaks.
-"""
+"""Knowledge projection: what one suspect actually knows (their private truth)."""
 
 from __future__ import annotations
 
@@ -128,7 +116,7 @@ def project_knowledge(world: WorldState, suspect_id: str) -> Knowledge:
 
 
 def hidden_facts(world: WorldState, suspect_id: str) -> list[HiddenFact]:
-    """Facts the suspect cannot know. Asserting one as fact is a leak."""
+    """Facts the suspect cannot know."""
     known = known_event_ids(world, suspect_id)
     facts: list[HiddenFact] = []
 

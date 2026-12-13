@@ -1,15 +1,5 @@
-"""The Phase 2 suspect: a LangGraph pipeline where the LLM writes the words and code
-decides what may be said.
-
-    parse -> decide -> draft -> extract -> check --pass----------------------> commit
-                         ^                        |-fail, repairs left -> repair -+
-                         +--------------------------------------------------------+
-                                                  |-fail, pressure high -> crack -> draft
-                                                  +-fail, otherwise -> deflect -> commit
-
-Session state (claims, pressure, revealed secrets, detective model) lives on the
-``EngineSuspect`` object and in the claims store; the graph state is one turn.
-"""
+"""The Phase 2 suspect: a LangGraph pipeline where the LLM writes the words and code decides what
+may be said."""
 
 from __future__ import annotations
 
@@ -125,8 +115,6 @@ class EngineSuspect:
     def name(self) -> str:
         return self.knowledge.suspect.name
 
-    # --- public ------------------------------------------------------------------------
-
     async def ask(self, question: str, evidence_id: str | None = None) -> Exchange:
         started = time.perf_counter()
         final: TurnState = await self.graph.ainvoke(
@@ -174,8 +162,6 @@ class EngineSuspect:
 
     async def public_claims(self) -> list[Claim]:
         return await self.store.session_claims(self.session_id, speaker_id=self.suspect_id)
-
-    # --- graph -------------------------------------------------------------------------
 
     def _build_graph(self):
         g = StateGraph(TurnState)
@@ -260,8 +246,8 @@ class EngineSuspect:
         }
 
     def _framing(self, decision: Decision, info: QuestionInfo) -> str:
-        """On Hard the killer redirects suspicion while protecting the crime, or when
-        asked about other people or for an opinion. Never while cracking."""
+        """On Hard the killer redirects suspicion while protecting the crime, or when asked about
+        other people or for an opinion."""
         if self.frame is None or decision.intent in {Intent.CRACK, Intent.DEFLECT}:
             return ""
         protecting_crime = decision.secret_id in final_secrets(self.world, self.suspect_id)
@@ -362,12 +348,9 @@ class EngineSuspect:
             outcome = "sent"
         return {"outcome": outcome, "path": [*s["path"], "commit"]}
 
-    # --- guards and commit ----------------------------------------------------------------
-
     def _guarded_events(self, secret_id: str) -> list:
         """Events of a secret that the suspect's own cover story hides: being there then
-        contradicts the story. Innocent parts of a secret (serving dinner, being in the
-        pantry the story itself names) are not guarded."""
+        contradicts the story."""
         out = []
         for event_id in self.world.secret(secret_id).related_event_ids:
             e = self.world.event(event_id)

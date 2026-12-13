@@ -32,9 +32,6 @@ USER = [Message(role="user", content="Do these contradict?")]
 GOOD_JSON = '{"contradicts": true, "reason": "two places at once"}'
 
 
-# --- fake gateway --------------------------------------------------------------------
-
-
 def test_fake_returns_queued_text_in_order():
     gw = FakeGateway({Role.SUSPECT: ["first", "second"]})
     assert run(gw.complete(Role.SUSPECT, USER)).text == "first"
@@ -58,9 +55,6 @@ def test_fake_fails_loudly_when_script_runs_out():
         run(FakeGateway().complete(Role.DIRECTOR, USER))
 
 
-# --- parsing helpers -----------------------------------------------------------------
-
-
 def test_bad_structured_reply_raises():
     with pytest.raises(StructuredOutputError):
         parse_structured(Verdict, '{"contradicts": "maybe"}')
@@ -82,9 +76,6 @@ def test_parse_structured_tolerates_wrappers(text):
 def test_strip_thinking_handles_unclosed_block():
     assert strip_thinking("<think>still thinking...") == ""
     assert strip_thinking("<think>x</think> Yes, sir.") == "Yes, sir."
-
-
-# --- settings ------------------------------------------------------------------------
 
 
 def _settings(**overrides) -> Settings:
@@ -116,9 +107,6 @@ def test_provider_keys_read_from_standard_env_names(monkeypatch):
     s = Settings(_env_file=None)
     assert s.groq_api_key.get_secret_value() == "gsk-test"
     assert s.gemini_api_key.get_secret_value() == "gem-test"
-
-
-# --- fallback gateway with a stand-in litellm ----------------------------------------
 
 
 class RateLimitError(Exception):

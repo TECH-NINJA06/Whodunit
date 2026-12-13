@@ -1,5 +1,5 @@
-"""Claims store: the in-memory store always; Postgres when WHODUNIT_DATABASE_URL is set
-(start it with `docker compose up -d` from the repo root)."""
+"""Claims store: the in-memory store always; Postgres when WHODUNIT_DATABASE_URL is set (start it
+with `docker compose up -d` from the repo root)."""
 
 import asyncio
 import os

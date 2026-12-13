@@ -1,19 +1,5 @@
-"""The Verifier (spec Phase 5): prove a case solvable, play it with simulated detectives,
-check the solve rate against the difficulty band, and revise until it fits.
-
-Order of work, cheapest first:
-  1. the symbolic proof (pure code): an unsolvable case, or one with a single clue path to
-     the killer, is rejected without any model call;
-  2. detective runs, stopped early once the case is certain to miss the band;
-  3. a broken check on what was played: a contradiction hint raised against a claim that
-     is true means the case misleads honest play (the evidence or the truth labels are
-     wrong), and the case is rejected;
-  4. revision: too hard lowers the killer's composure (they crack sooner under pressure),
-     too easy raises it; up to ``max_rounds`` revisions, then verified or rejected.
-
-Writes ``verification.json`` into the case directory and, when accepted, sets the case
-status to ``verified`` (with the revised composure saved to ``cover_stories.json``).
-"""
+"""The Verifier (spec Phase 5): prove a case solvable, play it with simulated detectives, check the
+solve rate against the difficulty band, and revise until it fits."""
 
 from __future__ import annotations
 
@@ -40,12 +26,11 @@ BANDS: dict[Difficulty, tuple[float, float]] = {
     Difficulty.NORMAL: (0.25, 0.75),
     Difficulty.HARD: (0.15, 0.5),
 }
-"""Per-case solve-rate bands. Wider than the spec's population target (Normal 40-60%)
-because 8 detectives give a coarse estimate per case; the gate is measured over the pool."""
+"""Per-case solve-rate bands."""
 
 MIN_MEDIAN_EFFORT = 0.4
-"""Winners must have spent at least this share of the budget (median): a case solved in a
-handful of actions is too easy whatever the rate."""
+"""Winners must have spent at least this share of the budget (median): a case solved in a handful
+of actions is too easy whatever the rate."""
 
 COMPOSURE_STEP_DOWN = 0.2
 COMPOSURE_STEP_UP = 0.15
@@ -55,9 +40,7 @@ TOO_HARD, TOO_EASY, IN_BAND = "too_hard", "too_easy", "in_band"
 
 
 def local_settings(settings: Settings) -> Settings:
-    """Every role a verification uses on the local model: free and unlimited. One
-    verification is about a thousand calls, far past the free hosted quotas (Groq's
-    200k tokens a day alone covers about a hundred extractions)."""
+    """Every role a verification uses on the local model: free and unlimited."""
     return settings.model_copy(
         update={"models_suspect": LOCAL, "models_extractor": LOCAL, "models_detective": LOCAL}
     )
@@ -306,11 +289,7 @@ def _false_hints(runs: list[DetectiveRun], claims: dict[str, Claim]) -> list[dic
 def _clue_paths(
     runs: list[DetectiveRun], claims: dict[str, Claim], proof: Proof, killer: str
 ) -> list[list[str]]:
-    """Distinct sets of killer-pointing clues the winners cited.
-
-    An evidence id counts when the proof lists it as a path to the killer; a statement
-    counts as testimony about the killer (another suspect places them) or as a caught lie
-    (the killer's own false statement)."""
+    """Distinct sets of killer-pointing clues the winners cited."""
     killer_evidence = {f.id for f in proof.killer_paths if f.source == "evidence"}
     paths: list[list[str]] = []
     for r in runs:

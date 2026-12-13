@@ -14,9 +14,7 @@ Span = tuple[int, int]
 
 
 def span(world: WorldState, claim: ClaimSpec) -> Span | None:
-    """The claim's time as a span, or None if it names no time ("at some point tonight").
-    A point in time ("at ten") occupies one minute. "Until ten" (end only) is the minute
-    just before ten, so it never clashes with "from ten" somewhere else."""
+    """The claim's time as a span, or None if it names no time ("at some point tonight")."""
     if claim.t_start is None:
         if claim.t_end is None:
             return None
@@ -42,9 +40,8 @@ def tolerance(*claims: ClaimSpec) -> int:
 
 
 def core(s: Span, tol: int) -> Span:
-    """The part of a span that survives the slack of spoken times: a long span loses
-    ``tol`` minutes at each end ("nine till ten" might be 9:05-9:55); a short one shrinks
-    to its middle minute."""
+    """The part of a span that survives spoken-time slack: long spans lose ``tol`` minutes at
+    each end ("nine till ten" may be 9:05-9:55); short ones shrink to their middle minute."""
     if s[1] - s[0] > 2 * tol:
         return (s[0] + tol, s[1] - tol)
     mid = (s[0] + s[1] - 1) // 2
@@ -52,12 +49,7 @@ def core(s: Span, tol: int) -> Span:
 
 
 def clash(a: Span, b: Span, tol: int) -> bool:
-    """Two spans genuinely overlap, beyond the slack of spoken times.
-
-    Both are reduced to their cores first, so a brief real event (three minutes crossing
-    the hall) still clashes with a long claim it sits inside, while two times that only
-    touch within the slack ("till ten" / "from five to ten") do not.
-    """
+    """Two spans genuinely overlap, beyond the slack of spoken times."""
     return overlap(core(a, tol), core(b, tol)) > 0
 
 

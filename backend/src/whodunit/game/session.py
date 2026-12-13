@@ -1,9 +1,4 @@
-"""A game session: one verified case pinned to one player (spec: game session).
-
-Owns the action budget, found evidence, pinned claims, the five engine suspects (sharing
-one claims store, so cross-suspect checks work), contradiction hints on the detective's
-side, the accusation, and the replay. Actions are serialised per session.
-"""
+"""A game session: one verified case pinned to one player (spec: game session)."""
 
 from __future__ import annotations
 
@@ -154,8 +149,6 @@ class GameSession:
         """Hard: what allies whispered to each other between questions."""
         self._lock = asyncio.Lock()
 
-    # --- public views ------------------------------------------------------------------
-
     def case_file(self) -> CaseFile:
         return build_case_file(self.world)
 
@@ -181,8 +174,8 @@ class GameSession:
         }
 
     async def board(self) -> dict[str, Any]:
-        """What the player's case board shows, for reloading the page mid-game:
-        transcripts per suspect with their pinnable claims, and the pinned claims."""
+        """What the player's case board shows, for reloading the page mid-game: transcripts per
+        suspect with their pinnable claims, and the pinned claims."""
         claims = {c.claim_id: c for c in await self.store.session_claims(self.id)}
         transcripts: dict[str, list[dict[str, Any]]] = {}
         for entry in self.log:
@@ -208,9 +201,7 @@ class GameSession:
         }
 
     def options(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
-        """Methods and motives in this session's own order. A case file may list the
-        true answer first (hand-written ones often do); shuffling per session, seeded
-        by its id, keeps the order stable across reloads but never a giveaway."""
+        """Methods and motives in this session's own order."""
         rng = random.Random(self.id)
         methods = list(self.bundle.accusation.methods)
         motives = list(self.bundle.accusation.motives)
@@ -221,8 +212,6 @@ class GameSession:
     @property
     def _show_hints(self) -> bool:
         return self.settings.hints is HintMode.HIGHLIGHT
-
-    # --- actions -----------------------------------------------------------------------
 
     async def interrogate(self, suspect_id: str, question: str) -> ReplyResult:
         question = self._clean_question(question)
@@ -384,11 +373,9 @@ class GameSession:
             },
         }
 
-    # --- hot state (Redis) --------------------------------------------------------------
-
     def snapshot(self) -> dict[str, Any]:
-        """Everything needed to resume this session except the claims, which live in the
-        claims store. Spec: hot state (pressure, mood, detective model, recent turns)."""
+        """Everything needed to resume this session except the claims, which live in the claims
+        store."""
         return {
             "id": self.id,
             "case_id": self.world.case.id,
@@ -455,8 +442,6 @@ class GameSession:
             suspect.conceded = set(s.get("conceded", []))
         return g
 
-    # --- internals ---------------------------------------------------------------------
-
     def suspect(self, suspect_id: str) -> EngineSuspect:
         if suspect_id not in {c.id for c in self.world.suspects}:
             raise GameError("unknown_suspect", f"no such suspect: {suspect_id}")
@@ -509,8 +494,8 @@ class GameSession:
         )
 
     def _hints_for(self, claim: Claim, pinned: list[Claim]) -> list[Hint]:
-        """The consistency engine pointed at the detective's board: a claim against the
-        claims the player pinned and the evidence they found."""
+        """The consistency engine pointed at the detective's board: a claim against the claims the
+        player pinned and the evidence they found."""
         out = []
         for other in pinned:
             if other.claim_id == claim.claim_id:

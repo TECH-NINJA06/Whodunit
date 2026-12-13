@@ -1,11 +1,4 @@
-"""The Phase 1 baseline suspects: one LLM per suspect, no claims store.
-
-* ``naive``: persona, private truth and cover story in the prompt; every question is
-  answered fresh, with no memory of earlier answers.
-* ``context``: the same, plus the full conversation so far in context.
-
-These are the two baselines the Phase 2 consistency engine has to beat.
-"""
+"""The Phase 1 baseline suspects: one LLM per suspect, no claims store."""
 
 from __future__ import annotations
 
@@ -37,7 +30,7 @@ class Exchange:
     latency_ms: float
     attempts: tuple[Attempt, ...] = ()
     meta: dict = field(default_factory=dict)
-    """Engine details for this turn (intent, repairs, conflicts, pressure). Empty for baselines."""
+    """Engine details for this turn (intent, repairs, conflicts, pressure)."""
 
 
 @dataclass

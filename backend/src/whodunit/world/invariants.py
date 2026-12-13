@@ -1,23 +1,4 @@
-"""Generation-time invariants for a world state.
-
-Every check is a pure function ``WorldState -> list[Violation]``. Each violation names
-the generation stage that produced the bad data, so the Director (Phase 4) can
-regenerate only that stage.
-
-Order matters: reference integrity runs first, and if any reference is broken the
-semantic checks are skipped, because they assume every id resolves.
-
-Invariants from the spec:
-  * No character occupies two locations in overlapping time intervals.
-  * Movement between non-adjacent locations takes at least one time step (per extra hop).
-  * Every evidence item derives from exactly one event and is consistent with its
-    participants.
-  * The killer is present at the crime event; the crime leaves at least one trace.
-  * Each innocent suspect has at least one secret that gives them a reason to lie.
-  * Witness lists only contain characters who could see the location at that time.
-Plus structural rules the above depend on (ids unique, references resolve, adjacency
-symmetric, exactly one crime and one discovery, cast size within 4-8 suspects).
-"""
+"""Generation-time invariants for a world state."""
 
 from __future__ import annotations
 
@@ -62,9 +43,6 @@ class Violation(BaseModel):
 
 
 Check = Callable[[WorldState], list[Violation]]
-
-
-# --- reference integrity ------------------------------------------------------------
 
 
 def check_references(world: WorldState) -> list[Violation]:
@@ -249,9 +227,6 @@ def check_references(world: WorldState) -> list[Violation]:
     return out
 
 
-# --- cast -------------------------------------------------------------------------------
-
-
 def check_cast_size(world: WorldState) -> list[Violation]:
     n = len(world.suspects)
     if MIN_SUSPECTS <= n <= MAX_SUSPECTS:
@@ -278,9 +253,6 @@ def check_innocents_have_secrets(world: WorldState) -> list[Violation]:
     ]
 
 
-# --- map --------------------------------------------------------------------------------
-
-
 def check_adjacency_symmetric(world: WorldState) -> list[Violation]:
     out = []
     for loc in world.locations:
@@ -295,9 +267,6 @@ def check_adjacency_symmetric(world: WorldState) -> list[Violation]:
                     )
                 )
     return out
-
-
-# --- timeline ---------------------------------------------------------------------------
 
 
 def check_no_double_presence(world: WorldState) -> list[Violation]:
@@ -420,9 +389,6 @@ def check_witnesses_can_see(world: WorldState) -> list[Violation]:
     return out
 
 
-# --- crime ------------------------------------------------------------------------------
-
-
 def check_crime(world: WorldState) -> list[Violation]:
     out = []
     crimes = world.events_of_kind(EventKind.CRIME)
@@ -485,9 +451,6 @@ def check_crime(world: WorldState) -> list[Violation]:
     return out
 
 
-# --- evidence ---------------------------------------------------------------------------
-
-
 def check_evidence_matches_event(world: WorldState) -> list[Violation]:
     out = []
     for ev in world.evidence:
@@ -508,8 +471,6 @@ def check_evidence_matches_event(world: WorldState) -> list[Violation]:
     return out
 
 
-# --- runner -----------------------------------------------------------------------------
-
 SEMANTIC_CHECKS: tuple[Check, ...] = (
     check_cast_size,
     check_innocents_have_secrets,
@@ -524,7 +485,7 @@ SEMANTIC_CHECKS: tuple[Check, ...] = (
 
 
 def check_world(world: WorldState) -> list[Violation]:
-    """Run every invariant. An empty list means the world is valid."""
+    """Run every invariant."""
     violations = check_references(world)
     if not violations:
         for check in SEMANTIC_CHECKS:

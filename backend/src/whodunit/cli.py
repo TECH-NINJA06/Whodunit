@@ -1,11 +1,4 @@
-"""Command line entry point.
-
-whodunit validate <case.json | case dir>
-whodunit models [--ping]
-whodunit interrogate <case dir> --suspect butler [--mode engine|context|naive]
-whodunit eval <case dir> --suite butler_40 [--modes naive,context,engine] [--turns N]
-whodunit rejudge <run dir> / calibrate <case dir> / extract-eval <case dir>
-"""
+"""Command line entry point."""
 
 from __future__ import annotations
 

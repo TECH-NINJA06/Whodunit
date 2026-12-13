@@ -1,6 +1,5 @@
 """Story-arc templates: the Director's scaffolding (spec risk: "generated timelines feel
-mechanical"). An arc fixes why the killer kills and what the innocents are hiding, so the
-LLM fills in a shape that already makes a fair mystery."""
+mechanical")."""
 
 from __future__ import annotations
 

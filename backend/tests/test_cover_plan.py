@@ -59,8 +59,8 @@ def test_alibis_never_overlap_moments_the_suspect_tells_the_truth_about(blackwoo
 
 
 def test_a_secret_at_the_very_start_of_the_evening_is_still_hidden(blackwood):
-    """Regression from live generation: a short secret beat at the start of an alibi sat
-    inside the slack for spoken times, so the alibi did not clearly hide it."""
+    """Regression from live generation: a short secret beat at the start of an alibi sat inside the
+    slack for spoken times, so the alibi did not clearly hide it."""
     world = blackwood.world
     for sid in [c.id for c in world.suspects]:
         first = world.events_with(sid)[0]  # pretend the first beat of the evening is secret

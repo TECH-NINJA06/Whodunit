@@ -1,7 +1,4 @@
-"""Map queries over the adjacency and visibility graphs.
-
-Pure functions, reused later by the consistency engine's physical-invariant layer.
-"""
+"""Map queries over the adjacency and visibility graphs."""
 
 from __future__ import annotations
 
@@ -30,11 +27,7 @@ def hops(world: WorldState, from_id: str, to_id: str) -> int | None:
 
 
 def min_travel_minutes(world: WorldState, from_id: str, to_id: str) -> int | None:
-    """Least time needed to get between two locations.
-
-    Moving to an adjacent location is free; each extra hop costs one clock step.
-    None if the destination is unreachable.
-    """
+    """Least time needed to get between two locations."""
     distance = hops(world, from_id, to_id)
     if distance is None:
         return None

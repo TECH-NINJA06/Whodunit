@@ -1,10 +1,4 @@
-"""Case-generation jobs (spec: POST /cases/generate is an async job; GET /jobs/{id}).
-
-Jobs run as background tasks in the server process, with their status kept in the hot
-store (Redis when configured), so progress survives a page reload. The spec suggests Arq;
-its worker relies on Unix signal handling that does not work on Windows, and a single
-in-process queue is enough until generation needs its own machines.
-"""
+"""Case-generation jobs (spec: POST /cases/generate is an async job; GET /jobs/{id})."""
 
 from __future__ import annotations
 

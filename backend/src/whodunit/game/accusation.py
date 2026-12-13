@@ -1,9 +1,4 @@
-"""Accusation choices for a case: the true method and motive among fair decoys.
-
-Multiple choice keeps scoring deterministic (free text would need an LLM to grade).
-Decoys should come from the case itself, e.g. other suspects' motives, so a choice is
-earned by deduction rather than guessed from wording.
-"""
+"""Accusation choices for a case: the true method and motive among fair decoys."""
 
 from __future__ import annotations
 

@@ -1,9 +1,4 @@
-"""Step 1 of the suspect pipeline: parse the detective's question. Deterministic, no LLM.
-
-Finds the times, places, people and evidence a question refers to, and from those decides
-which of the suspect's secrets it touches. The intent policy only needs to know *whether*
-a secret is in play, so cheap and predictable beats clever here.
-"""
+"""Step 1 of the suspect pipeline: parse the detective's question."""
 
 from __future__ import annotations
 

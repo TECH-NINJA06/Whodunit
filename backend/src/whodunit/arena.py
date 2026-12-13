@@ -1,13 +1,5 @@
-"""Agent-vs-agent arena (spec Phase 6, POST /arena/runs): a detective agent plays a case
-against the suspect agents, and every run lands on a leaderboard.
-
-A matchup names the detective's strategy and model and the suspects' model. Each side's
-chain is pinned to exactly the model named (no silent fallback), so a result measures
-those models and nothing else. Unnamed sides run on the local model, which is free.
-
-Runs are real game sessions: the server saves each one like any finished game, so its
-replay opens in the normal replay page, with every lie marked.
-"""
+"""Agent-vs-agent arena (spec Phase 6, POST /arena/runs): a detective agent plays a case against
+the suspect agents, and every run lands on a leaderboard."""
 
 from __future__ import annotations
 
@@ -40,7 +32,7 @@ class Matchup(BaseModel):
     detective_model: str | None = Field(default=None, max_length=200)
     """A model from the configured chains; None: the local model."""
     suspect_model: str | None = Field(default=None, max_length=200)
-    """Drafts the suspects' replies; extraction follows it. None: the local model."""
+    """Drafts the suspects' replies; extraction follows it."""
 
     @property
     def detective(self) -> str:
@@ -52,14 +44,13 @@ class Matchup(BaseModel):
 
 
 def allowed_models(settings: Settings) -> set[str]:
-    """Only models already configured for some role may be named: a run never reaches a
-    provider or model the owner has not set up (and set quota caps for)."""
+    """Only models already configured for some role may be named: a run never reaches a provider or
+    model the owner has not set up (and set quota caps for)."""
     return {LOCAL} | {m for role in Role for m in settings.chain_for(role)}
 
 
 def matchup_settings(settings: Settings, m: Matchup) -> Settings:
-    """Each side pinned to its one model. Extraction runs on the suspects' model: the
-    consistency engine is part of the suspect side."""
+    """Each side pinned to its one model."""
     return settings.model_copy(
         update={
             "models_detective": m.detective,

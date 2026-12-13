@@ -1,8 +1,7 @@
 // Types and REST helpers for the Whodunit game server (backend/src/whodunit/server/app.py).
 
-// The game server address. Set NEXT_PUBLIC_API_URL to pin it; otherwise use the host the
-// page was loaded from, so a friend opening http://<your-ip>:3000 on the LAN talks to
-// http://<your-ip>:8000 without rebuilding.
+// NEXT_PUBLIC_API_URL pins the server; otherwise use the page's own host, so LAN players
+// reach <your-ip>:8000 without a rebuild.
 export function apiUrl(): string {
   if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
   if (typeof window !== "undefined") {

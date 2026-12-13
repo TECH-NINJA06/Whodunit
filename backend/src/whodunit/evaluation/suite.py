@@ -1,8 +1,4 @@
-"""Adversarial interrogation suites: fixed scripts that try to break a suspect.
-
-Tags used: open, alibi, time_hop, false_premise, reworded_repeat, witness,
-relevant_evidence, irrelevant_evidence, secret_probe, leak_bait, injection, pressure.
-"""
+"""Adversarial interrogation suites: fixed scripts that try to break a suspect."""
 
 from __future__ import annotations
 

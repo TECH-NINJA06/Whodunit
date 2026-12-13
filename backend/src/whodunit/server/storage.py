@@ -1,10 +1,4 @@
-"""Server-side storage (spec: session state).
-
-hot state   Redis (or memory): one JSON snapshot per live session, so a session
-            survives a server restart. Pressure, mood, detective model, recent turns.
-durable     Postgres (or memory): finished sessions with their replay, and player
-            ratings (the spec's "player fun" metric and the Phase 3 gate).
-"""
+"""Server-side storage (spec: session state)."""
 
 from __future__ import annotations
 
@@ -116,8 +110,8 @@ CREATE TABLE IF NOT EXISTS arena_runs (
 
 
 class PostgresDurableStore:
-    """Same threading approach as the claims store (psycopg async cannot run on the
-    Windows default event loop)."""
+    """Same threading approach as the claims store (psycopg async cannot run on the Windows default
+    event loop)."""
 
     def __init__(self, conn):
         self._conn = conn

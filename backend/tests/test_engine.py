@@ -131,8 +131,8 @@ def test_layered_crack_under_pressure(blackwood):
 
 
 def test_missed_extraction_is_retried(blackwood):
-    """Turn 8 of the first full run: the reply named the pantry and half past nine, but
-    the extractor returned nothing, so the checks were blind."""
+    """Turn 8 of the first full run: the reply named the pantry and half past nine, but the
+    extractor returned nothing, so the checks were blind."""
     suspect, gw = make(
         blackwood,
         ["I left the pantry at half past nine, sir."],

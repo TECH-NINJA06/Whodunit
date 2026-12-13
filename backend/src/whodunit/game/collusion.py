@@ -1,26 +1,5 @@
-"""Off-screen collusion (spec: between player turns, suspects with a positive relationship
-exchange messages; one who was just interrogated may warn an ally, and the ally may adjust
-their cover story; exchanges are logged for the replay).
-
-What passes between allies is decided in code, so it is free, deterministic and cannot
-leak anything a suspect does not know:
-
-* **The detective model is shared through gossip** (the spec's open question). The ally
-  learns which evidence the detective has shown the speaker. If that evidence bears on
-  the ally's own secret, their policy moves from lying to explaining it away, exactly as
-  if they had been shown it.
-* **The times the detective is pressing on.** They go into the ally's prompt as a
-  warning, so the ally is careful about them.
-* **Shared secrets that are out.** If the speaker has just admitted a secret the ally
-  shares (the same event behind both), the ally concedes it the next time it comes up,
-  through the crack path, which is what allows taking back an earlier lie: their story
-  adjusts to fit what is now known.
-* **Panic.** A warning raises the ally's pressure a little.
-
-A whisper names only things the ally can know: evidence (the detective showed it to the
-speaker; it is not a secret) and clock times. A shared secret is only mentioned to someone
-who holds it too.
-"""
+"""Off-screen collusion on Hard: after a question, the suspect warns their allies, who adjust
+their stories; whispers are logged for the replay."""
 
 from __future__ import annotations
 

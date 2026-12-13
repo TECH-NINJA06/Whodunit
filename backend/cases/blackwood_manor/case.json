@@ -8,7 +8,7 @@
     "killer_id": "butler",
     "method": "cyanide in the brandy decanter",
     "motive": "to stop an audit that would expose years of embezzlement",
-    "status": "draft"
+    "status": "verified"
   },
   "clock": { "start": "18:00", "step_minutes": 5 },
   "characters": [

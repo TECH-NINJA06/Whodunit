@@ -1,29 +1,4 @@
-"""The game server (spec: FastAPI gateway, REST + one WebSocket per session).
-
-REST
-    GET  /cases                     playable cases
-    POST /sessions                  start a session; returns the case file
-    GET  /sessions/{id}             session state
-    POST /sessions/{id}/accuse      killer, method, motive -> score and the truth
-    GET  /sessions/{id}/replay      timeline, every claim with its truth value (after accusing)
-    POST /sessions/{id}/rating      post-game 1-5 fun rating and "felt fair" (Phase 3 gate)
-    GET  /ratings                   rating summary
-    POST /cases/generate            generate a case (a job); it joins the pool as a draft
-    POST /cases/{id}/verify         verify a case with simulated detectives (a job); on
-                                    success it joins the playable pool as verified
-    GET  /jobs/{id}                 a job's status, progress lines and result
-    POST /arena/runs                agent-vs-agent: a detective agent plays a case (a job)
-    GET  /arena/runs                every arena run and the leaderboard
-
-WebSocket /sessions/{id}/ws
-    client: interrogate {suspect_id, text} | confront {suspect_id, evidence_id, text?}
-            search {location_id} | examine {evidence_id} | pin {claim_id}
-    server: reply.thinking, reply.delta, reply.done, evidence.found, evidence.examined,
-            pin.done, contradiction.hint, world.tick, error
-
-Streaming follows the spec: the whole suspect pipeline (draft, extract, check, repair)
-runs first, so nothing shown can be retracted; then the approved text is streamed.
-"""
+"""The game server (spec: FastAPI gateway, REST + one WebSocket per session)."""
 
 from __future__ import annotations
 
@@ -95,8 +70,8 @@ class VerifyCase(BaseModel):
 
 
 def _job_runner(manager: SessionManager, director_factory, verifier_gateway, arena_gateway):
-    """Runs both kinds of job: generating a case (added to the pool as a draft) and
-    verifying one (re-read into the pool, now verified, when it passes)."""
+    """Runs both kinds of job: generating a case (added to the pool as a draft) and verifying one
+    (re-read into the pool, now verified, when it passes)."""
 
     async def generate(params: dict[str, Any], report) -> dict[str, Any]:
         from whodunit.cases import load_case_dir
@@ -187,8 +162,7 @@ def create_app(
     verifier_gateway=None,
     arena_gateway=None,
 ) -> FastAPI:
-    """Build the app. Pass a ready ``manager`` (tests); otherwise it is built from settings
-    at startup."""
+    """Build the app."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -260,8 +234,7 @@ def create_app(
 
     @app.get("/cases")
     async def list_cases(difficulty: Difficulty | None = None, include_drafts: bool = False):
-        """The playable pool. Generated cases are drafts until the Verifier (Phase 5) signs
-        them off; pass include_drafts=true to play them anyway."""
+        """The playable pool."""
         return [
             {
                 "case_id": b.world.case.id,

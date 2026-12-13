@@ -74,9 +74,6 @@ def _covers(blackwood):
     return blackwood.covers.for_suspect("butler")
 
 
-# --- judge prompt ----------------------------------------------------------------------
-
-
 def test_judge_prompt_separates_context_from_judged_turns(blackwood):
     transcript = [_ex(1, "pantry"), _ex(2, "study?", "ev_pantry_key"), _ex(3, "later")]
     user = build_judge_messages(blackwood.world, "butler", _covers(blackwood), transcript, 1, 2)[
@@ -96,9 +93,6 @@ def test_judge_prompt_omits_evidence_shown_after_the_batch(blackwood):
         1
     ].content
     assert "small iron key" not in user
-
-
-# --- sanitizing -------------------------------------------------------------------------
 
 
 def test_sanitize_drops_invented_ids(blackwood):
@@ -159,9 +153,6 @@ def test_batch_findings_are_kept_per_turn_and_inside_the_batch(blackwood):
     assert [c.explanation for c in verdicts[2].contradictions] == ["a"]
     assert [c.explanation for c in verdicts[3].contradictions] == ["c"]
     assert model == "fake/evaluator"
-
-
-# --- runner -----------------------------------------------------------------------------
 
 
 def _mini_suite():

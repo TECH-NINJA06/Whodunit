@@ -1,12 +1,5 @@
-"""Score claim extraction against a hand-labelled set (spec: extraction gets its own
-labelled test set from Phase 2 onward, because it is the engine's biggest risk).
-
-Matching is lenient where speech is fuzzy and strict where checks depend on it:
-subject, predicate and modality must agree; locations must overlap; people must be the
-same; phrases must share a word; times must be within 15 minutes unless the label says
-any_time. Recall counts required claims; precision counts the checkable predicates the
-extractor returned (did/other are free text and not penalised).
-"""
+"""Score claim extraction against a hand-labelled set (spec: extraction gets its own labelled test
+set from Phase 2 onward, because it is the engine's biggest risk)."""
 
 from __future__ import annotations
 

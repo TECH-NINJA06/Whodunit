@@ -25,9 +25,6 @@ def ask(world, text, evidence=None, speaker="butler"):
     return parse_question(world, speaker, text, evidence)
 
 
-# --- question parsing --------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("text", "minute"),
     [
@@ -75,9 +72,6 @@ def test_touched_secrets(world, text, evidence, touched):
     assert set(ask(world, text, evidence).touched_secrets) >= touched
     if not touched:
         assert ask(world, text, evidence).touched_secrets == ()
-
-
-# --- intent policy -----------------------------------------------------------------------
 
 
 def state(world, pressure=0.0, shown=(), revealed=()):
@@ -139,9 +133,6 @@ def test_crack_target_prefers_lesser_secrets(world):
     assert crack_target(world, s, ("s_murder", "s_embezzle")) == "s_embezzle"
     s.revealed.add("s_embezzle")
     assert crack_target(world, s, ("s_murder",)) is None
-
-
-# --- pressure ----------------------------------------------------------------------------
 
 
 def test_pressure_rises_on_implicating_evidence_and_eases_otherwise(world):

@@ -1,9 +1,4 @@
-"""Cover stories: the lie each suspect prepares before questioning starts.
-
-In Phases 1-3 they are hand-written per case (``cover_stories.json``); in Phase 4 a
-planner call generates them. Each claim is a ``ClaimSpec`` plus the words the suspect
-would use, so the consistency engine checks planned lies exactly like spoken ones.
-"""
+"""Cover stories: the lie each suspect prepares before questioning starts."""
 
 from __future__ import annotations
 
@@ -46,7 +41,7 @@ class CoverStories(_Frozen):
 
 
 def check_cover_stories(world: WorldState, covers: CoverStories) -> list[str]:
-    """Reference checks. Logical consistency is checked by the consistency engine."""
+    """Reference checks."""
     problems: list[str] = []
     if covers.case_id != world.case.id:
         problems.append(f"cover stories are for case {covers.case_id!r}, not {world.case.id!r}")
