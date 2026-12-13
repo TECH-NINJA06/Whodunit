@@ -405,6 +405,69 @@ def _verify(
     return 0 if all(v.accepted for v in results) else 1
 
 
+def _arena(
+    case_dir: str,
+    profiles: str,
+    detective_model: str | None,
+    suspect_model: str | None,
+    games: int,
+    difficulty: str,
+) -> int:
+    """Agent-vs-agent matches (Phase 6); results to runs/<time>-arena/runs.json."""
+    import json
+    from datetime import datetime
+
+    from whodunit.arena import Matchup, allowed_models, leaderboard, matchup_settings, play_matchup
+    from whodunit.cases import load_case_dir
+    from whodunit.config import get_settings
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+    from whodunit.verifier.detective import Profile
+    from whodunit.world.models import Difficulty
+
+    settings = get_settings()
+    for model in (detective_model, suspect_model):
+        if model and model not in allowed_models(settings):
+            print(f"{model!r} is not in any configured chain; see `whodunit models`")
+            return 2
+    bundle = load_case_dir(case_dir)
+    chosen = [Profile(p.strip()) for p in profiles.split(",") if p.strip()]
+
+    async def run_all():
+        records = []
+        for profile in chosen:
+            m = Matchup(
+                case_id=bundle.world.case.id,
+                difficulty=Difficulty(difficulty),
+                profile=profile,
+                detective_model=detective_model,
+                suspect_model=suspect_model,
+            )
+            gateway = LiteLLMGateway(matchup_settings(settings, m))
+            for i in range(games):
+                record, _ = await play_matchup(bundle, gateway, m)
+                records.append(record)
+                print(
+                    f"{profile.value:<15} game {i + 1}/{games}: "
+                    f"{'SOLVED' if record['solved'] else 'missed'} score {record['score']:>3}  "
+                    f"{record['actions_used']}/{record['budget']} actions  "
+                    f"{record['cost']['calls']} calls {record['cost']['seconds']}s"
+                )
+        return records
+
+    records = asyncio.run(run_all())
+    print()
+    for row in leaderboard(records):
+        print(
+            f"{row['detective_model']} ({row['profile']}) vs {row['suspect_model']}: "
+            f"solved {row['solve_rate']:.0%} of {row['runs']}, mean score {row['mean_score']}"
+        )
+    out = Path("runs") / f"{datetime.now():%Y%m%d-%H%M%S}-arena"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "runs.json").write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+    print(f"runs: {out / 'runs.json'}")
+    return 0
+
+
 def _serve(host: str, port: int, reload: bool) -> int:
     import uvicorn
 
@@ -453,7 +516,7 @@ def _print_summaries(out_dir: Path, summaries) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
     parser = argparse.ArgumentParser(prog="whodunit")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -508,6 +571,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--proof-only", action="store_true", help="only the symbolic proof")
     p.add_argument("--no-write", action="store_true", help="do not update the case")
 
+    p = sub.add_parser("arena", help="agent-vs-agent: detective agents play a case (Phase 6)")
+    p.add_argument("case_dir")
+    p.add_argument("--profiles", default="methodical", help="comma-separated strategies")
+    p.add_argument("--detective-model", default=None, help="default: the local model")
+    p.add_argument("--suspect-model", default=None, help="default: the local model")
+    p.add_argument("--games", type=int, default=1, help="games per strategy")
+    p.add_argument("--difficulty", choices=["easy", "normal", "hard"], default="normal")
+
     p = sub.add_parser("serve", help="run the game server (REST + WebSocket)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
@@ -543,6 +614,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _extract_eval(args.case_dir, args.verbose)
     if args.command == "serve":
         return _serve(args.host, args.port, args.reload)
+    if args.command == "arena":
+        return _arena(
+            args.case_dir,
+            args.profiles,
+            args.detective_model,
+            args.suspect_model,
+            args.games,
+            args.difficulty,
+        )
     if args.command == "verify":
         return _verify(
             args.case_dirs,

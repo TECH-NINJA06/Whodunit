@@ -19,6 +19,8 @@ from whodunit.claims.checks import evidence_conflict, evidence_facts, pair_confl
 from whodunit.claims.model import Claim
 from whodunit.claims.store import ClaimStore, InMemoryClaimStore
 from whodunit.engine.suspect import EngineSuspect
+from whodunit.game.collusion import Whisper, apply, plan_whispers
+from whodunit.game.framing import Frame, plan_frame
 from whodunit.game.rules import (
     COSTS,
     DIFFICULTY,
@@ -143,6 +145,12 @@ class GameSession:
         self.hints: list[Hint] = []
         self.result: AccusationResult | None = None
         self.suspects: dict[str, EngineSuspect] = {}
+        self.frame: Frame | None = (
+            plan_frame(self.world, bundle.covers) if self.settings.framing else None
+        )
+        """Hard: whom the killer frames, and how (shown in the replay)."""
+        self.offscreen: list[Whisper] = []
+        """Hard: what allies whispered to each other between questions."""
         self._lock = asyncio.Lock()
 
     # --- public views ------------------------------------------------------------------
@@ -318,8 +326,14 @@ class GameSession:
                 }
                 for e in sorted(world.events, key=lambda e: world.event_interval(e).start)
             ],
+            "cast": {c.id: c.name for c in world.characters},
             "secrets": [
-                {"owner": world.character(s.owner_id).name, "content": s.content}
+                {
+                    "id": s.id,
+                    "owner_id": s.owner_id,
+                    "owner": world.character(s.owner_id).name,
+                    "content": s.content,
+                }
                 for s in world.secrets
             ],
             "claims": [
@@ -333,6 +347,19 @@ class GameSession:
             ],
             "log": [entry.model_dump() for entry in self.log],
             "hints": [h.model_dump() for h in self.hints],
+            "offscreen": [
+                {
+                    **w.to_dict(),
+                    "from": world.character(w.from_id).name,
+                    "to": world.character(w.to_id).name,
+                }
+                for w in self.offscreen
+            ],
+            "framing": (
+                {**self.frame.to_dict(), "target": world.character(self.frame.target_id).name}
+                if self.frame
+                else None
+            ),
             "suspects": {
                 sid: {
                     "final_pressure": round(s.state.pressure, 3),
@@ -363,8 +390,12 @@ class GameSession:
             "log": [e.model_dump(mode="json") for e in self.log],
             "hints": [h.model_dump() for h in self.hints],
             "result": self.result.model_dump(mode="json") if self.result else None,
+            "offscreen": [w.to_dict() for w in self.offscreen],
             "suspects": {
                 sid: {
+                    "whispers": s.whispers,
+                    "warned_times": s.warned_times,
+                    "conceded": sorted(s.conceded),
                     "pressure": s.state.pressure,
                     "composure": s.state.composure,
                     "revealed": sorted(s.state.revealed),
@@ -399,6 +430,7 @@ class GameSession:
         g.log = [LogEntry.model_validate(e) for e in data["log"]]
         g.hints = [Hint.model_validate(h) for h in data["hints"]]
         g.result = AccusationResult.model_validate(data["result"]) if data["result"] else None
+        g.offscreen = [Whisper.from_dict(w) for w in data.get("offscreen", [])]
         for sid, s in data["suspects"].items():
             suspect = g.suspect(sid)
             suspect.state.pressure = s["pressure"]
@@ -406,6 +438,9 @@ class GameSession:
             suspect.state.revealed = set(s["revealed"])
             suspect.state.shown_evidence = list(s["shown_evidence"])
             suspect.history = [_exchange_from_dict(x) for x in s["history"]]
+            suspect.whispers = list(s.get("whispers", []))
+            suspect.warned_times = list(s.get("warned_times", []))
+            suspect.conceded = set(s.get("conceded", []))
         return g
 
     # --- internals ---------------------------------------------------------------------
@@ -423,6 +458,7 @@ class GameSession:
                 store=self.store,
                 session_id=self.id,
                 composure=composure_for(cover.composure, self.difficulty),
+                frame=self.frame,
             )
         return self.suspects[suspect_id]
 
@@ -445,6 +481,12 @@ class GameSession:
             claim_ids=[c.claim_id for c in new_claims],
             hints=new_hints,
         )
+        if self.settings.collusion:
+            # Off-screen, before the next action is taken (spec: concurrency).
+            listeners = {c.id: self.suspect(c.id) for c in self.world.suspects}
+            for w in plan_whispers(self.world, suspect, exchange, listeners, len(self.log)):
+                apply(self.world, listeners[w.to_id], w)
+                self.offscreen.append(w)
         return ReplyResult(
             suspect_id=suspect_id,
             reply=exchange.reply,

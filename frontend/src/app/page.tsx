@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -119,6 +120,14 @@ export default function Home() {
       </ul>
 
       <Commission onDone={loadCases} />
+
+      <p className="mt-6 text-sm text-muted">
+        Or watch the machines play:{" "}
+        <Link href="/arena" className="text-brass underline">
+          the arena
+        </Link>{" "}
+        pits a detective agent against the suspects.
+      </p>
 
       <section className="mt-12 grid gap-4 text-sm text-muted sm:grid-cols-2">
         <div>

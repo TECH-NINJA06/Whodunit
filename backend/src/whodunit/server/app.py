@@ -12,7 +12,8 @@ REST
     POST /cases/{id}/verify         verify a case with simulated detectives (a job); on
                                     success it joins the playable pool as verified
     GET  /jobs/{id}                 a job's status, progress lines and result
-    POST /arena/runs                Phase 6 (501)
+    POST /arena/runs                agent-vs-agent: a detective agent plays a case (a job)
+    GET  /arena/runs                every arena run and the leaderboard
 
 WebSocket /sessions/{id}/ws
     client: interrogate {suspect_id, text} | confront {suspect_id, evidence_id, text?}
@@ -78,13 +79,22 @@ class GenerateCase(BaseModel):
     suspects: int = Field(default=5, ge=4, le=8)
 
 
+class ArenaRequest(BaseModel):
+    case_id: str
+    difficulty: Difficulty = Difficulty.NORMAL
+    profile: str = "methodical"
+    detective_model: str | None = Field(default=None, max_length=200)
+    suspect_model: str | None = Field(default=None, max_length=200)
+    repeat: int = Field(default=1, ge=1, le=8)
+
+
 class VerifyCase(BaseModel):
     runs: int = Field(default=8, ge=1, le=16)
     difficulty: Difficulty | None = None
     rounds: int = Field(default=2, ge=0, le=3)
 
 
-def _job_runner(manager: SessionManager, director_factory, verifier_gateway):
+def _job_runner(manager: SessionManager, director_factory, verifier_gateway, arena_gateway):
     """Runs both kinds of job: generating a case (added to the pool as a draft) and
     verifying one (re-read into the pool, now verified, when it passes)."""
 
@@ -139,9 +149,31 @@ def _job_runner(manager: SessionManager, director_factory, verifier_gateway):
             manager.register(load_case_dir(bundle.path))
         return {"ok": v.accepted, **v.to_dict()}
 
+    async def arena(params: dict[str, Any], report) -> dict[str, Any]:
+        from whodunit.arena import Matchup, play_matchup
+
+        m = Matchup.model_validate({k: v for k, v in params.items() if k in Matchup.model_fields})
+        bundle = manager.bundle(m.case_id)
+        records = []
+        for i in range(params.get("repeat", 1)):
+            await report(f"game {i + 1}/{params.get('repeat', 1)}: {m.profile.value} detective")
+            record, session = await play_matchup(
+                bundle, arena_gateway(m), m, store=manager.claims, on_session=manager.adopt
+            )
+            await manager.save(session)
+            await manager.durable.save_arena_run(record)
+            records.append(record)
+            await report(
+                f"game {i + 1}: {'solved' if record['solved'] else 'missed'}, "
+                f"score {record['score']}, {record['actions_used']} actions"
+            )
+        return {"ok": True, "runs": records}
+
     async def run(params: dict[str, Any], report) -> dict[str, Any]:
         if params.get("kind") == "verify":
             return await verify_case(params, report)
+        if params.get("kind") == "arena":
+            return await arena(params, report)
         return await generate(params, report)
 
     return run
@@ -153,6 +185,7 @@ def create_app(
     stream_delay_s: float = 0.03,
     director_factory=None,
     verifier_gateway=None,
+    arena_gateway=None,
 ) -> FastAPI:
     """Build the app. Pass a ready ``manager`` (tests); otherwise it is built from settings
     at startup."""
@@ -189,6 +222,15 @@ def create_app(
             from whodunit.verifier.verify import local_settings
 
             return LiteLLMGateway(local_settings(get_settings()))
+
+    if arena_gateway is None:
+
+        def arena_gateway(m):
+            from whodunit.arena import matchup_settings
+            from whodunit.config import get_settings
+            from whodunit.llm.litellm_gateway import LiteLLMGateway
+
+            return LiteLLMGateway(matchup_settings(get_settings(), m))
 
     app = FastAPI(title="Whodunit Engine", lifespan=lifespan)
     app.add_middleware(
@@ -296,13 +338,44 @@ def create_app(
     def jobs() -> JobQueue:
         if getattr(app.state, "jobs", None) is None:
             app.state.jobs = JobQueue(
-                mgr().hot, _job_runner(mgr(), director_factory, verifier_gateway)
+                mgr().hot,
+                _job_runner(mgr(), director_factory, verifier_gateway, arena_gateway),
             )
         return app.state.jobs
 
-    @app.post("/arena/runs", status_code=501)
-    async def arena():
-        return {"message": "agent-vs-agent runs arrive in Phase 6"}
+    @app.post("/arena/runs", status_code=202)
+    async def arena(body: ArenaRequest):
+        from whodunit.arena import allowed_models
+        from whodunit.config import get_settings
+        from whodunit.verifier.detective import Profile
+
+        mgr().bundle(body.case_id)  # 404 before queueing
+        if body.profile not in {p.value for p in Profile}:
+            raise GameError("bad_choice", f"strategy must be one of {[p.value for p in Profile]}")
+        allowed = allowed_models(get_settings())
+        for model in (body.detective_model, body.suspect_model):
+            if model is not None and model not in allowed:
+                raise GameError("bad_choice", f"{model!r} is not a configured model")
+        job_id = await jobs().submit({"kind": "arena", **body.model_dump(mode="json")})
+        return {"job_id": job_id}
+
+    @app.get("/arena/runs")
+    async def arena_runs():
+        from whodunit.arena import leaderboard
+
+        runs = await mgr().durable.arena_runs()
+        return {"leaderboard": leaderboard(runs), "runs": runs[::-1]}
+
+    @app.get("/arena/models")
+    async def arena_models():
+        from whodunit.arena import allowed_models
+        from whodunit.config import get_settings
+        from whodunit.verifier.detective import Profile
+
+        return {
+            "models": sorted(allowed_models(get_settings())),
+            "profiles": [p.value for p in Profile],
+        }
 
     @app.websocket("/sessions/{session_id}/ws")
     async def play(ws: WebSocket, session_id: str):

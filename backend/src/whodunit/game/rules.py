@@ -41,6 +41,10 @@ class DifficultySettings(BaseModel):
     composure_offset: float
     """Added to each suspect's composure (Easy suspects crack after one confrontation)."""
     composure_cap: float | None = None
+    framing: bool = False
+    """The killer frames another suspect (spec: Hard)."""
+    collusion: bool = False
+    """Suspects warn their allies off-screen between questions (spec: Hard)."""
 
 
 DIFFICULTY: dict[Difficulty, DifficultySettings] = {
@@ -50,8 +54,13 @@ DIFFICULTY: dict[Difficulty, DifficultySettings] = {
     Difficulty.NORMAL: DifficultySettings(
         budget=40, hints=HintMode.HIGHLIGHT, composure_offset=0.0
     ),
-    # Hard also has framing and collusion in the spec; those arrive with Phase 6.
-    Difficulty.HARD: DifficultySettings(budget=30, hints=HintMode.RECORD, composure_offset=0.15),
+    Difficulty.HARD: DifficultySettings(
+        budget=30,
+        hints=HintMode.RECORD,
+        composure_offset=0.15,
+        framing=True,
+        collusion=True,
+    ),
 }
 
 

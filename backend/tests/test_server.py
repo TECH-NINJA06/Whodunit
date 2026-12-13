@@ -179,10 +179,58 @@ def test_cors_allows_this_machine_and_the_lan_only(setup, origin, allowed):
     assert (r.headers.get("access-control-allow-origin") == origin) is allowed
 
 
-def test_later_phase_endpoints_say_so(setup):
+def test_unknown_jobs_and_bad_arena_requests(setup):
     client, _ = setup
-    assert client.post("/arena/runs").status_code == 501
     assert client.get("/jobs/nope").status_code == 404
+    assert client.post("/arena/runs", json={"case_id": "nope"}).status_code == 404
+    bad = {"case_id": "c_blackwood_manor", "detective_model": "openai/gpt-5"}
+    r = client.post("/arena/runs", json=bad)
+    assert r.status_code == 400 and "not a configured model" in r.json()["message"]
+    r = client.post("/arena/runs", json={"case_id": "c_blackwood_manor", "profile": "psychic"})
+    assert r.status_code == 400
+    assert "methodical" in client.get("/arena/models").json()["profiles"]
+
+
+def test_arena_run_lands_on_the_leaderboard_with_a_replay(tmp_path, blackwood):
+    import time
+
+    from test_verifier import gateway as scripted
+
+    manager = SessionManager(
+        discover_cases(BLACKWOOD_DIR.parent),
+        FakeGateway(),
+        claims=InMemoryClaimStore(),
+        hot=InMemoryHotStore(),
+        durable=InMemoryDurableStore(),
+    )
+    seen = []
+
+    def arena_gateway(m):
+        seen.append((m.detective, m.suspects))
+        return scripted(blackwood, killer_for=lambda _s: "butler")
+
+    app = create_app(manager, stream_delay_s=0, arena_gateway=arena_gateway)
+    with TestClient(app) as client:
+        r = client.post(
+            "/arena/runs",
+            json={"case_id": "c_blackwood_manor", "profile": "evidence_first", "repeat": 2},
+        )
+        assert r.status_code == 202
+        job_id = r.json()["job_id"]
+        for _ in range(400):
+            job = client.get(f"/jobs/{job_id}").json()
+            if job["status"] in {"done", "failed"}:
+                break
+            time.sleep(0.05)
+        assert job["status"] == "done", job
+        assert seen == [("ollama_chat/qwen3.5:4b", "ollama_chat/qwen3.5:4b")] * 2  # local
+        board = client.get("/arena/runs").json()
+        assert len(board["runs"]) == 2
+        (row,) = board["leaderboard"]
+        assert row["profile"] == "evidence_first" and row["runs"] == 2 and row["solve_rate"] == 1
+        # Each run is a real finished game: its replay opens like any other.
+        replay = client.get(f"/sessions/{board['runs'][0]['session_id']}/replay").json()
+        assert replay["result"]["score"]["killer_correct"]
 
 
 def test_generate_a_case_through_the_job_api(tmp_path):

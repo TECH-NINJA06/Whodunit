@@ -96,6 +96,11 @@ class SessionManager:
                 }
             )
 
+    def adopt(self, session: GameSession) -> None:
+        """Track a session created elsewhere (an arena run), so it can be saved and its
+        replay opened like any other game."""
+        self._live[session.id] = session
+
     def forget(self, session_id: str) -> None:
         """Drop the in-process copy (used by tests to prove resuming works)."""
         self._live.pop(session_id, None)

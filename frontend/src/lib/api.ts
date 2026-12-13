@@ -52,6 +52,35 @@ export interface Job {
   };
 }
 
+export interface ArenaRow {
+  detective_model: string;
+  profile: string;
+  suspect_model: string;
+  runs: number;
+  solve_rate: number;
+  full_solve_rate: number;
+  mean_score: number;
+  mean_actions: number;
+  mean_calls: number;
+}
+
+export interface ArenaRun {
+  run_id: string;
+  created: string;
+  case_id: string;
+  difficulty: Difficulty;
+  profile: string;
+  detective_model: string;
+  suspect_model: string;
+  solved: boolean;
+  full_solve: boolean;
+  score: number;
+  actions_used: number;
+  budget: number;
+  reasoning: string;
+  session_id: string;
+}
+
 export interface CaseFile {
   case_id: string;
   theme: string;

@@ -119,8 +119,16 @@ def build_draft_user_message(
     instruction: str,
     feedback: list[str],
     anchor: str = "",
+    whispers: list[str] | None = None,
 ) -> str:
     shown = f"[The detective shows you: {shown_now}]\n" if shown_now else ""
+    offscreen = ""
+    if whispers:
+        offscreen = (
+            "OFF THE RECORD, BETWEEN QUESTIONS (never mention these conversations):\n"
+            + "\n".join(f"- {w}" for w in whispers)
+            + "\n\n"
+        )
     fix = ""
     if feedback:
         fix = (
@@ -131,7 +139,7 @@ def build_draft_user_message(
     return f"""WHAT YOU HAVE TOLD THE DETECTIVE SO FAR (stay consistent with every line):
 {public_claims}
 
-RECENT CONVERSATION:
+{offscreen}RECENT CONVERSATION:
 {recent}
 
 {anchor}HOW TO ANSWER THIS QUESTION:

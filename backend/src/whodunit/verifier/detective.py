@@ -161,12 +161,15 @@ class Detective:
         store: ClaimStore | None = None,
         session_id: str | None = None,
         max_steps: int | None = None,
+        session: GameSession | None = None,
     ):
+        """Pass ``session`` to play one the caller owns (the arena registers it with the
+        server, so its replay can be opened like any other game)."""
         self.bundle = bundle
         self.world = bundle.world
         self.gateway = gateway
         self.profile = profile
-        self.session = GameSession(
+        self.session = session or GameSession(
             bundle, gateway, difficulty=difficulty, store=store, session_id=session_id
         )
         self.budget = self.session.settings.budget

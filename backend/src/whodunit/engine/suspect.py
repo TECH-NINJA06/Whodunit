@@ -38,6 +38,7 @@ from whodunit.engine.policy import (
     SuspectState,
     crack_target,
     decide_intent,
+    final_secrets,
     update_pressure,
 )
 from whodunit.engine.prompting import (
@@ -48,7 +49,8 @@ from whodunit.engine.prompting import (
     render_public_claims,
     render_recent,
 )
-from whodunit.engine.question import QuestionInfo, _keywords, parse_question
+from whodunit.engine.question import QuestionInfo, QuestionKind, _keywords, parse_question
+from whodunit.game.framing import Frame, frame_directive, framed_cover
 from whodunit.llm.gateway import Attempt, LLMGateway, Message
 from whodunit.llm.roles import Role
 from whodunit.suspects.baseline import Exchange, clean_reply
@@ -93,9 +95,13 @@ class EngineSuspect:
         session_id: str | None = None,
         max_tokens: int = 400,
         composure: float | None = None,
+        frame: Frame | None = None,
     ):
+        """``frame``: the killer's framing plan on Hard (see ``game.framing``)."""
         self.world = world
         self.suspect_id = suspect_id
+        self.frame = frame if suspect_id == world.case.killer_id else None
+        cover = framed_cover(cover, self.frame)
         self.cover = cover
         self.gateway = gateway
         self.store = store or InMemoryClaimStore()
@@ -106,6 +112,11 @@ class EngineSuspect:
             composure=cover.composure if composure is None else composure,
         )
         self.history: list[Exchange] = []
+        self.whispers: list[str] = []
+        """What allies told this suspect off-screen (Hard; see ``game.collusion``)."""
+        self.warned_times: list[str] = []
+        self.conceded: set[str] = set()
+        """Secrets an ally has already admitted: owned up to the next time they come up."""
         self.knowledge = project_knowledge(world, suspect_id)
         self.system_prompt = render_system_prompt(self.knowledge, cover)
         self.graph = self._build_graph()
@@ -199,6 +210,10 @@ class EngineSuspect:
         return {"info": info, "path": [*s["path"], "parse"]}
 
     async def _decide(self, s: TurnState) -> dict[str, Any]:
+        conceded = [x for x in s["info"].touched_secrets if x in self.conceded]
+        if conceded:
+            decision = Decision(Intent.CRACK, conceded[0], "an ally has already admitted it")
+            return {"decision": decision, "path": [*s["path"], "decide:crack(conceded)"]}
         decision = decide_intent(self.world, self.state, s["info"])
         return {"decision": decision, "path": [*s["path"], f"decide:{decision.intent.value}"]}
 
@@ -219,13 +234,15 @@ class EngineSuspect:
             shown_now=shown_now,
             public_claims=render_public_claims(self.world, public),
             recent=render_recent(self.history),
-            instruction=directive(self.world, decision, self.state.shown_evidence, others),
+            instruction=directive(self.world, decision, self.state.shown_evidence, others)
+            + self._framing(decision, s["info"]),
             feedback=s.get("feedback", []),
             anchor=(
                 ""
                 if decision.intent is Intent.CRACK
                 else already_said(self.world, public, s["info"].windows)
             ),
+            whispers=self.whispers[-3:],
         )
         response = await self.gateway.complete(
             Role.SUSPECT,
@@ -241,6 +258,20 @@ class EngineSuspect:
             "attempts": [*s.get("attempts", []), *response.attempts],
             "path": [*s["path"], "draft"],
         }
+
+    def _framing(self, decision: Decision, info: QuestionInfo) -> str:
+        """On Hard the killer redirects suspicion while protecting the crime, or when
+        asked about other people or for an opinion. Never while cracking."""
+        if self.frame is None or decision.intent in {Intent.CRACK, Intent.DEFLECT}:
+            return ""
+        protecting_crime = decision.secret_id in final_secrets(self.world, self.suspect_id)
+        about_others = any(p != self.suspect_id for p in info.people) or info.kind in {
+            QuestionKind.OPEN,
+            QuestionKind.ALIBI,
+        }
+        if protecting_crime or about_others:
+            return frame_directive(self.world, self.frame)
+        return ""
 
     async def _extract(self, s: TurnState) -> dict[str, Any]:
         extracted = await extract_with_coverage(
@@ -399,6 +430,7 @@ class EngineSuspect:
         decision = s["decision"]
         if decision.intent is Intent.CRACK and decision.secret_id:
             self.state.revealed.add(decision.secret_id)
+            self.conceded.discard(decision.secret_id)
         claims = []
         for i, spec in enumerate(s["extracted"].specs):
             claims.append(
