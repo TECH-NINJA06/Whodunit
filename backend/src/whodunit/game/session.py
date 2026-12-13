@@ -8,6 +8,7 @@ side, the accusation, and the replay. Actions are serialised per session.
 from __future__ import annotations
 
 import asyncio
+import random
 import uuid
 from collections import Counter
 from typing import Any
@@ -173,8 +174,8 @@ class GameSession:
             "moods": {sid: s.state.mood.value for sid, s in self.suspects.items()},
             "accusation_options": {
                 "suspects": [c.id for c in self.world.suspects],
-                "methods": list(self.bundle.accusation.methods),
-                "motives": list(self.bundle.accusation.motives),
+                "methods": list(self.options()[0]),
+                "motives": list(self.options()[1]),
             },
             "result": self.result.model_dump() if self.result else None,
         }
@@ -205,6 +206,17 @@ class GameSession:
                 claim_view(self.world, claims[p]).model_dump() for p in self.pinned if p in claims
             ],
         }
+
+    def options(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """Methods and motives in this session's own order. A case file may list the
+        true answer first (hand-written ones often do); shuffling per session, seeded
+        by its id, keeps the order stable across reloads but never a giveaway."""
+        rng = random.Random(self.id)
+        methods = list(self.bundle.accusation.methods)
+        motives = list(self.bundle.accusation.motives)
+        rng.shuffle(methods)
+        rng.shuffle(motives)
+        return tuple(methods), tuple(motives)
 
     @property
     def _show_hints(self) -> bool:

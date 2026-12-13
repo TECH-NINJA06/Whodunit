@@ -245,3 +245,17 @@ def test_case_without_accusation_options_is_unplayable(blackwood):
 
     with pytest.raises(GameError):
         GameSession(replace(blackwood, accusation=None), FakeGateway())
+
+
+def test_accusation_options_are_shuffled_per_session(blackwood):
+    # Blackwood's file lists the true method and motive first; no session may show that
+    # order as a giveaway, and one session keeps the same order across reloads.
+    firsts = set()
+    for i in range(12):
+        g = GameSession(blackwood, FakeGateway(), session_id=f"g_order_{i}")
+        opts = g.state()["accusation_options"]
+        assert sorted(opts["methods"]) == sorted(blackwood.accusation.methods)
+        assert opts == g.state()["accusation_options"]
+        firsts.add((opts["methods"][0], opts["motives"][0]))
+    truth = (blackwood.world.case.method, blackwood.world.case.motive)
+    assert len(firsts) > 3 and any(f != truth for f in firsts)

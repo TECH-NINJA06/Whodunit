@@ -63,9 +63,8 @@ def actions_left(messages):
 def detective_policy(blackwood, *, killer_for, spend=18):
     """Search the study twice, then question until `spend` actions are used, then accuse
     whoever `killer_for(profile_text)` names, citing the pantry key."""
-    options = blackwood.accusation
-    method = options.methods.index(blackwood.world.case.method) + 1
-    motive = options.motives.index(blackwood.world.case.motive) + 1
+    method = blackwood.world.case.method  # by text: option numbers differ per session
+    motive = blackwood.world.case.motive
 
     def policy(messages):
         user = messages[-1].content

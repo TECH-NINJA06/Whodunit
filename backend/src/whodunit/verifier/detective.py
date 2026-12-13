@@ -303,7 +303,7 @@ class Detective:
                 await self.session.pin(c.claim_id)
 
     async def _accuse(self) -> None:
-        options = self.bundle.accusation
+        methods, motives = self.session.options()
         verdict = await self._verdict()
         s, r = self.session, self.run
         r.verdict_raw = verdict.model_dump() if verdict else None
@@ -311,13 +311,13 @@ class Detective:
         if killer is None:
             killer = self._most_suspicious()
             r.verdict_fallbacks.append("killer")
-        method = _pick(verdict.method, options.methods) if verdict else None
+        method = _pick(verdict.method, methods) if verdict else None
         if method is None:
-            method = self.rng.choice(options.methods)
+            method = self.rng.choice(methods)
             r.verdict_fallbacks.append("method")
-        motive = _pick(verdict.motive, options.motives) if verdict else None
+        motive = _pick(verdict.motive, motives) if verdict else None
         if motive is None:
-            motive = self.rng.choice(options.motives)
+            motive = self.rng.choice(motives)
             r.verdict_fallbacks.append("motive")
         result = await self.session.accuse(killer, method, motive)
         r.solved = result.score.killer_correct
@@ -461,9 +461,9 @@ class Detective:
         return "\n".join(lines) + "\n\n"
 
     def _verdict_instruction(self) -> str:
-        o = self.bundle.accusation
-        methods = "\n".join(f"{i}. {m}" for i, m in enumerate(o.methods, 1))
-        motives = "\n".join(f"{i}. {m}" for i, m in enumerate(o.motives, 1))
+        method_options, motive_options = self.session.options()
+        methods = "\n".join(f"{i}. {m}" for i, m in enumerate(method_options, 1))
+        motives = "\n".join(f"{i}. {m}" for i, m in enumerate(motive_options, 1))
         return (
             "Time to accuse. Name the killer (a suspect id), the method and the motive by "
             "number, and the clues that prove it (evidence ids and statement tags like c3).\n"
