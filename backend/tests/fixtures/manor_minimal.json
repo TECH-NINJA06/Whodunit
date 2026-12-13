@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "case": {
+    "id": "c_manor_minimal",
+    "seed": 7,
+    "theme": "stormy manor, 1920s",
+    "difficulty": "normal",
+    "victim_id": "ashworth",
+    "killer_id": "butler",
+    "method": "poisoned brandy",
+    "motive": "embezzlement about to be exposed",
+    "status": "draft"
+  },
+  "clock": { "start": "18:00", "step_minutes": 5 },
+  "characters": [
+    {
+      "id": "ashworth", "name": "Lord Edmund Ashworth", "role": "master of the house",
+      "personality_traits": ["imperious", "suspicious"], "speech_style": "clipped, commanding"
+    },
+    {
+      "id": "butler", "name": "Hobbs", "role": "butler",
+      "personality_traits": ["precise", "unflappable"], "speech_style": "formal, deferential",
+      "secrets": ["s_embezzle"], "motive_strength": 0.9
+    },
+    {
+      "id": "maid", "name": "Elsie Marsh", "role": "housemaid",
+      "personality_traits": ["nervous", "loyal"], "speech_style": "quick, apologetic",
+      "secrets": ["s_affair_maid"], "motive_strength": 0.1
+    },
+    {
+      "id": "cook", "name": "Mrs Pratt", "role": "cook",
+      "personality_traits": ["blunt", "nosy"], "speech_style": "broad, chatty",
+      "secrets": ["s_wine"], "motive_strength": 0.2
+    },
+    {
+      "id": "nephew", "name": "Julian Ashworth", "role": "nephew and heir",
+      "personality_traits": ["charming", "reckless"], "speech_style": "breezy, evasive",
+      "secrets": ["s_affair_nephew"], "motive_strength": 0.6
+    },
+    {
+      "id": "doctor", "name": "Dr Philip Vane", "role": "family physician",
+      "personality_traits": ["measured", "proud"], "speech_style": "precise, clinical",
+      "secrets": ["s_debt"], "motive_strength": 0.5
+    }
+  ],
+  "locations": [
+    { "id": "hall", "name": "Great Hall", "adjacency": ["study", "library", "dining_room", "garden"], "visibility": ["dining_room"] },
+    { "id": "study", "name": "Study", "adjacency": ["hall", "library"], "visibility": ["garden"] },
+    { "id": "library", "name": "Library", "adjacency": ["study", "hall"] },
+    { "id": "dining_room", "name": "Dining Room", "adjacency": ["hall", "kitchen"], "visibility": ["hall"] },
+    { "id": "kitchen", "name": "Kitchen", "adjacency": ["dining_room", "garden"], "visibility": ["garden"] },
+    { "id": "garden", "name": "Garden", "adjacency": ["hall", "kitchen"], "visibility": ["kitchen", "study"] }
+  ],
+  "events": [
+    {
+      "id": "e_dinner", "t_start": "19:00", "t_end": "20:30", "location_id": "dining_room",
+      "participants": ["ashworth", "nephew", "doctor", "butler"], "kind": "conversation",
+      "description": "Dinner. Ashworth announces he will audit the estate accounts in the morning."
+    },
+    {
+      "id": "e_cooking", "t_start": "19:00", "t_end": "21:00", "location_id": "kitchen",
+      "participants": ["cook"], "kind": "activity",
+      "description": "Mrs Pratt cooks, then clears up, with the window onto the garden open."
+    },
+    {
+      "id": "e_argument", "t_start": "20:35", "t_end": "21:30", "location_id": "library",
+      "participants": ["ashworth", "doctor"], "kind": "conversation",
+      "description": "Ashworth demands Vane repay his debt by the end of the month."
+    },
+    {
+      "id": "e_tryst", "t_start": "20:45", "t_end": "21:15", "location_id": "garden",
+      "participants": ["nephew", "maid"], "kind": "conversation",
+      "description": "Julian and Elsie meet secretly by the fountain.",
+      "witnesses": ["cook"]
+    },
+    {
+      "id": "e_poison", "t_start": "21:40", "t_end": "21:45", "location_id": "study",
+      "participants": ["butler"], "kind": "crime",
+      "description": "Hobbs laces the brandy decanter in the study with cyanide."
+    },
+    {
+      "id": "e_nightcap", "t_start": "21:50", "t_end": "22:20", "location_id": "study",
+      "participants": ["ashworth"], "kind": "activity",
+      "description": "Ashworth pours his usual nightcap from the decanter and collapses."
+    },
+    {
+      "id": "e_found", "t_start": "22:40", "t_end": "22:45", "location_id": "study",
+      "participants": ["maid"], "kind": "discovery",
+      "description": "Elsie brings the late post and finds Ashworth dead at his desk."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_decanter", "location_id": "study", "kind": "chemical trace",
+      "description": "The brandy decanter smells faintly of bitter almonds.",
+      "derived_from_event_id": "e_poison"
+    },
+    {
+      "id": "ev_pantry_key", "location_id": "study", "kind": "object",
+      "description": "The butler's pantry key, which never leaves Hobbs's chain, lies beside the decanter.",
+      "implicates": ["butler"], "derived_from_event_id": "e_poison", "hidden": true
+    },
+    {
+      "id": "ev_footprints", "location_id": "garden", "kind": "footprint",
+      "description": "Two sets of fresh footprints by the fountain: a man's shoe and a small heel.",
+      "implicates": ["nephew", "maid"], "derived_from_event_id": "e_tryst"
+    },
+    {
+      "id": "ev_iou", "location_id": "library", "kind": "document",
+      "description": "A torn IOU for 2,000 pounds, signed P. Vane.",
+      "implicates": ["doctor"], "derived_from_event_id": "e_argument"
+    }
+  ],
+  "secrets": [
+    {
+      "id": "s_embezzle", "owner_id": "butler", "related_event_ids": ["e_dinner", "e_poison"],
+      "content": "Hobbs has skimmed the estate accounts for years; the audit would expose him.",
+      "shame_level": 1.0
+    },
+    {
+      "id": "s_affair_maid", "owner_id": "maid", "related_event_ids": ["e_tryst"],
+      "content": "Elsie is having an affair with Julian and would be dismissed if it came out.",
+      "shame_level": 0.7
+    },
+    {
+      "id": "s_affair_nephew", "owner_id": "nephew", "related_event_ids": ["e_tryst"],
+      "content": "Julian is seeing the housemaid; his uncle would cut him out of the will.",
+      "shame_level": 0.6
+    },
+    {
+      "id": "s_debt", "owner_id": "doctor", "related_event_ids": ["e_argument"],
+      "content": "Vane owes Ashworth 2,000 pounds he cannot repay, and they quarrelled tonight.",
+      "shame_level": 0.6
+    },
+    {
+      "id": "s_wine", "owner_id": "cook", "related_event_ids": [],
+      "content": "Mrs Pratt sells bottles from the wine cellar to a dealer in the village.",
+      "shame_level": 0.4
+    }
+  ],
+  "relationships": [
+    { "from_id": "maid", "to_id": "nephew", "kind": "lover", "sentiment": 0.8 },
+    { "from_id": "nephew", "to_id": "maid", "kind": "lover", "sentiment": 0.7 },
+    { "from_id": "doctor", "to_id": "ashworth", "kind": "debtor", "sentiment": -0.4 },
+    { "from_id": "butler", "to_id": "ashworth", "kind": "employee", "sentiment": -0.6 },
+    { "from_id": "cook", "to_id": "butler", "kind": "colleague", "sentiment": 0.3 },
+    { "from_id": "nephew", "to_id": "ashworth", "kind": "nephew", "sentiment": -0.2 }
+  ]
+}

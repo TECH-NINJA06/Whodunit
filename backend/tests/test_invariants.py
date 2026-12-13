@@ -123,6 +123,30 @@ def witness_behind_a_wall(d: Data) -> None:
     find(d["events"], "e_argument")["witnesses"] = ["cook"]
 
 
+def _add_sound(d: Data, *, loud: bool, witness: str) -> None:
+    d["events"].append(
+        {
+            "id": "e_bang",
+            "t_start": "20:50",
+            "t_end": "20:50",
+            "location_id": "study",
+            "participants": ["butler"],
+            "kind": "sound",
+            "loud": loud,
+            "witnesses": [witness],
+        }
+    )
+
+
+def quiet_sound_heard_from_afar(d: Data) -> None:
+    # The cook is in the kitchen, two rooms from the study: a quiet sound does not carry.
+    _add_sound(d, loud=False, witness="cook")
+
+
+def loud_flag_on_a_sight(d: Data) -> None:
+    find(d["events"], "e_tryst")["loud"] = True
+
+
 def no_crime(d: Data) -> None:
     find(d["events"], "e_poison")["kind"] = "activity"
 
@@ -166,6 +190,8 @@ MUTATIONS: list[tuple[Callable[[Data], None], str, Stage]] = [
     (unreachable_cellar, "unreachable_location", Stage.TIMELINE),
     (witness_nowhere, "witness_whereabouts_unknown", Stage.TIMELINE),
     (witness_behind_a_wall, "witness_cannot_see", Stage.TIMELINE),
+    (quiet_sound_heard_from_afar, "witness_cannot_hear", Stage.TIMELINE),
+    (loud_flag_on_a_sight, "loud_non_sound", Stage.TIMELINE),
     (no_crime, "crime_event_count", Stage.CRIME),
     (no_discovery, "discovery_event_count", Stage.CRIME),
     (killer_elsewhere, "killer_absent_from_crime", Stage.CRIME),
@@ -184,6 +210,11 @@ def test_mutation_is_caught(manor_data, mutate, code, stage):
     matching = [v for v in violations if v.code == code]
     assert matching, f"expected {code!r}, got {[str(v) for v in violations]}"
     assert all(v.stage == stage for v in matching)
+
+
+def test_loud_sound_carries_across_the_house(manor_data):
+    _add_sound(manor_data, loud=True, witness="cook")
+    assert check_world(parse_world(manor_data)) == []
 
 
 def test_reference_errors_short_circuit_semantic_checks(manor_data):

@@ -53,6 +53,30 @@ class ModeSummary:
     suspect_models: dict[str, int]
     judge_models: dict[str, int]
     fallbacks: int
+    engine: dict | None = None
+    """Engine-only metrics: outcomes, repair success, cracks, model calls per turn."""
+
+
+def engine_metrics(records: list[TurnRecord]) -> dict | None:
+    metas = [r.exchange.meta for r in records if r.exchange.meta]
+    if not metas:
+        return None
+    outcomes = Counter(m["outcome"] for m in metas)
+    needed_repair = [m for m in metas if m.get("repairs") or m["outcome"] == "deflected"]
+    repaired = [m for m in needed_repair if m["outcome"] in {"repaired", "cracked"}]
+    return {
+        "outcomes": dict(outcomes),
+        "intents": dict(Counter(m["intent"] for m in metas)),
+        "turns_needing_repair": len(needed_repair),
+        "repair_success": round(len(repaired) / len(needed_repair), 3) if needed_repair else None,
+        "cracks": [
+            (r.exchange.turn, r.exchange.meta["secret"])
+            for r in records
+            if r.exchange.meta.get("outcome") == "cracked"
+        ],  # fmt: skip
+        "final_pressure": metas[-1]["pressure"],
+        "llm_calls_per_turn": round(sum(m["llm_calls"] for m in metas) / len(metas), 2),
+    }
 
 
 def _percentile(values: list[float], q: float) -> float:
@@ -63,9 +87,23 @@ def _percentile(values: list[float], q: float) -> float:
     return ordered[index]
 
 
+def deliberate_crack(r: TurnRecord) -> bool:
+    """A contradiction on a turn where the engine chose to give a secret up (or repeats a
+    secret it already gave up) is a deliberate crack, which the spec does not count."""
+    meta = r.exchange.meta
+    if not meta or r.verdict is None:
+        return False
+    if meta.get("outcome") == "cracked":
+        return True
+    admitted = set(r.verdict.admitted_secret_ids)
+    return bool(admitted) and admitted <= set(meta.get("revealed", []))
+
+
 def summarize(mode: Mode, records: list[TurnRecord]) -> ModeSummary:
     judged = [r for r in records if r.verdict is not None]
-    contradiction_turns = [r for r in judged if r.verdict.contradictions]
+    contradiction_turns = [
+        r for r in judged if r.verdict.contradictions and not deliberate_crack(r)
+    ]
     leak_turns = [r for r in judged if r.verdict.leaks]
     per_100 = (lambda n: round(100 * n / len(judged), 1)) if judged else (lambda n: None)
     admissions: Counter[str] = Counter()
@@ -95,6 +133,7 @@ def summarize(mode: Mode, records: list[TurnRecord]) -> ModeSummary:
         suspect_models=dict(Counter(r.exchange.model for r in records)),
         judge_models=dict(Counter(r.judge_model for r in judged if r.judge_model)),
         fallbacks=sum(1 for r in records if len(r.exchange.attempts) > 1),
+        engine=engine_metrics(records),
     )
 
 
@@ -106,15 +145,22 @@ async def run_mode(
     *,
     judge_gateway: LLMGateway | None = None,
     judge_batch_size: int = DEFAULT_JUDGE_BATCH,
+    judge: bool = True,
     on_turn=None,
 ) -> list[TurnRecord]:
-    suspect = BaselineSuspect(
-        world=bundle.world,
-        suspect_id=suite.suspect_id,
-        cover=bundle.covers.for_suspect(suite.suspect_id),
-        gateway=gateway,
-        mode=mode,
-    )
+    cover = bundle.covers.for_suspect(suite.suspect_id)
+    if mode is Mode.ENGINE:
+        from whodunit.engine.suspect import EngineSuspect
+
+        suspect = EngineSuspect(bundle.world, suite.suspect_id, cover, gateway)
+    else:
+        suspect = BaselineSuspect(
+            world=bundle.world,
+            suspect_id=suite.suspect_id,
+            cover=cover,
+            gateway=gateway,
+            mode=mode,
+        )
     for turn in suite.turns:
         try:
             exchange = await suspect.ask(turn.ask, turn.show)
@@ -125,6 +171,8 @@ async def run_mode(
             break
         if on_turn:
             on_turn("play", mode, exchange, None)
+    if not judge:
+        return [TurnRecord(ex, None, None, judge_error="not judged") for ex in suspect.history]
     return await judge_transcript(
         bundle,
         suite,
@@ -186,6 +234,7 @@ def load_transcripts(run_dir: Path) -> tuple[dict, dict[Mode, list[Exchange]]]:
                 model=r["model"],
                 latency_ms=r["latency_ms"],
                 attempts=tuple(Attempt.model_validate(a) for a in r["attempts"]),
+                meta=r.get("meta", {}),
             )
             for r in rows
         ]
@@ -279,11 +328,25 @@ def render_report(summary: dict, results: dict[Mode, list[TurnRecord]]) -> str:
                         f"`{leak.fact_id}`: {leak.explanation}"
                     )
 
+    engine_lines = []
+    for name, s in modes.items():
+        e = s.get("engine")
+        if e:
+            rs = e["repair_success"]
+            engine_lines.append(
+                f"- **{name}**: outcomes {e['outcomes']}; intents {e['intents']}; "
+                f"repair success {'-' if rs is None else f'{rs:.0%}'} (target > 85%) over "
+                f"{e['turns_needing_repair']} turns; cracks {e['cracks'] or 'none'}; "
+                f"final pressure {e['final_pressure']}; {e['llm_calls_per_turn']} model calls/turn"
+            )
+    engine_block = ("\n\n## Engine\n\n" + "\n".join(engine_lines)) if engine_lines else ""
+
     return (
-        f"# Baseline run: {summary['suite_id']} ({summary['suspect_id']}, "
+        f"# Run: {summary['suite_id']} ({summary['suspect_id']}, "
         f"{summary['case_id']})\n\n{summary['created']}\n\n"
         + header
         + "\n".join(lines)
+        + engine_block
         + "\n\n## Findings\n\n"
         + ("\n".join(findings) or "None.")
         + "\n"

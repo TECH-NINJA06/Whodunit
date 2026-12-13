@@ -1,0 +1,30 @@
+# Local infrastructure. Start with: docker compose up -d
+# Then set WHODUNIT_DATABASE_URL=postgresql://whodunit:whodunit@localhost:5433/whodunit
+# Host port 5433, not 5432: a native PostgreSQL install often already owns 5432.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: whodunit
+      POSTGRES_PASSWORD: whodunit
+      POSTGRES_DB: whodunit
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whodunit"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

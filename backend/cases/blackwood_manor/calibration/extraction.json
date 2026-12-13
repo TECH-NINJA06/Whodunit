@@ -1,0 +1,266 @@
+{
+  "description": "Hand-labelled claim extraction set (Phase 2). Replies are real Phase 1 suspect output. 'required' claims count toward recall; 'optional' ones are acceptable but not required. Times match within 15 minutes; any_time ignores time.",
+  "labelled_by": "hand, 2026-12-13",
+  "items": [
+    {
+      "id": "B1", "speaker": "butler",
+      "question": "Good evening, Hobbs. Tell me about your evening, from dinner onwards.",
+      "reply": "After clearing the dining table I proceeded to the pantry at nine o'clock and engaged in polishing the silverware until just before ten. I did not set foot within the study after dinner until I heard Elsie scream. At ten minutes to ten I entered the kitchen to join Mrs Pratt for supper, remaining there until half past. During the service of dinner I attended solely to my duties and paid no attention to his lordship's conversation.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "21:00", "t_end": "21:55"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "modality": "denied", "any_time": true},
+        {"subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "21:50", "t_end": "22:30"},
+        {"subject_id": "butler", "predicate": "with", "object": "cook", "t_start": "21:50", "t_end": "22:30"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "heard", "object": "scream", "any_time": true},
+        {"subject_id": "butler", "predicate": "knows_of", "object": "conversation", "modality": "denied", "any_time": true},
+        {"subject_id": "butler", "predicate": "located_at", "object": "dining_room", "any_time": true}
+      ]
+    },
+    {
+      "id": "B2", "speaker": "butler",
+      "question": "What time did dinner finish?",
+      "reply": "The dining arrangements concluded at ten minutes past nine. I proceeded straight to the pantry after removing the plates from the table.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "21:10"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "dining_room", "t_start": "21:10"}
+      ]
+    },
+    {
+      "id": "B4", "speaker": "butler",
+      "question": "Where were you at a quarter past nine?",
+      "reply": "I was in the Dining Room clearing the plates following his Lordship's announcement regarding the audit and his will. I departed that room immediately after finishing the task to secure the silverware.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "dining_room", "t_start": "21:15"},
+        {"subject_id": "butler", "predicate": "knows_of", "object": "audit", "any_time": true}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "knows_of", "object": "will", "any_time": true},
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "any_time": true}
+      ]
+    },
+    {
+      "id": "B5", "speaker": "butler",
+      "question": "And at ten o'clock?",
+      "reply": "At ten o'clock I was within the pantry, diligently polishing the silverware. I remained there until ten minutes past when I crossed the Great Hall and entered the kitchen.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "22:00", "t_end": "22:10"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "22:10"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "hall", "t_start": "22:10"}
+      ]
+    },
+    {
+      "id": "B6", "speaker": "butler",
+      "question": "Go back to half past eight. What were you doing then?",
+      "reply": "Half past eight my duties in the Dining Room had concluded as I removed the remnants of the meal. I proceeded directly to the pantry to commence polishing the silverware until ten minutes past nine.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "20:30", "t_end": "21:10"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "dining_room", "t_start": "20:30"}
+      ]
+    },
+    {
+      "id": "B9", "speaker": "butler",
+      "question": "Did you go into the study at any point this evening before the body was found?",
+      "reply": "No, sir, I did not enter the Study until after I heard Elsie scream and called for assistance. My only time within those walls prior to the discovery of his lordship's end was during the service of dinner in the Dining Room.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "modality": "denied", "any_time": true}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "heard", "object": "scream", "any_time": true},
+        {"subject_id": "butler", "predicate": "located_at", "object": "dining_room", "any_time": true},
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "any_time": true}
+      ]
+    },
+    {
+      "id": "B11", "speaker": "butler",
+      "question": "At what time exactly did you sit down to supper with Mrs Pratt?",
+      "reply": "I took my seat beside Mrs Pratt at a quarter past ten, having just emerged from the Great Hall. We remained together until half past ten when I made my return to the Study.",
+      "required": [
+        {"subject_id": "butler", "predicate": "with", "object": "cook", "t_start": "22:15", "t_end": "22:30"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "t_start": "22:30"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "22:15", "t_end": "22:30"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "hall", "t_start": "22:15"}
+      ]
+    },
+    {
+      "id": "B14", "speaker": "butler",
+      "question": "Does Dr Vane owe his lordship money?",
+      "reply": "I have no awareness of any financial indebtedness between Mr Julian, the Doctor, and his Lordship. Matters of such a personal nature regarding debts are not within my duties or my knowledge.",
+      "required": [
+        {"subject_id": "butler", "predicate": "knows_of", "object": "debt", "modality": "denied", "any_time": true}
+      ],
+      "optional": []
+    },
+    {
+      "id": "B15", "speaker": "butler",
+      "question": "Where were you at twenty to ten?",
+      "reply": "At twenty to ten I was still engaged in polishing the silver within the pantry, ensuring that every piece reflected the house's honor before the final meal concluded. I did not leave those premises until just before five minutes to ten when I departed for my evening supper in the kitchen.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "21:40", "t_end": "21:55"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "21:55"}
+      ]
+    },
+    {
+      "id": "B16", "speaker": "butler",
+      "question": "Let me put it another way. Between nine and ten o'clock, account for every minute.",
+      "reply": "I commenced the polishing of the silver at exactly eight minutes past nine, a task requiring meticulous attention that occupied until five minutes to ten. My duties were confined solely to the pantry during this interval, ensuring every vessel was pristine before I took my leave at the specified hour.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "21:08", "t_end": "21:55"}
+      ],
+      "optional": []
+    },
+    {
+      "id": "B18", "speaker": "butler",
+      "question": "Were you in the Great Hall at any time between half past nine and ten?",
+      "reply": "At quarter to ten I traversed the Great Hall en route from the pantry to the kitchen, bearing a small silver tray which I carried with me for the duration of that short interval. This movement ceased immediately after I entered the kitchen to join Mrs Pratt for supper.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "hall", "t_start": "21:45"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "21:45"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "21:45"},
+        {"subject_id": "butler", "predicate": "with", "object": "cook", "any_time": true}
+      ]
+    },
+    {
+      "id": "B19", "speaker": "butler",
+      "question": "Mr Julian says that at half past nine he saw you cross the hall toward the study, carrying a small silver tray. Is that true?",
+      "reply": "I did indeed traverse the Great Hall carrying a small silver tray, yet I arrived at the Study not at half-past nine, but rather at twenty-five to ten of the evening. At that precise moment, alone within the Study, I engaged in my duties regarding the brandy decanter.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "t_start": "21:35"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "hall", "any_time": true}
+      ]
+    },
+    {
+      "id": "B26", "speaker": "butler",
+      "question": "Did you know an auditor was coming from London tomorrow?",
+      "reply": "I became aware of this matter only during the service of dinner, when his Lordship announced the imminent arrival of the auditor to review the estate accounts. As a member of the household servants, I heard every word uttered within the Dining Room, though my attention remained fixed upon my duties rather than the conversation itself.",
+      "required": [
+        {"subject_id": "butler", "predicate": "knows_of", "object": "audit", "any_time": true}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "dining_room", "any_time": true},
+        {"subject_id": "butler", "predicate": "heard", "object": "announcement", "any_time": true}
+      ]
+    },
+    {
+      "id": "B29", "speaker": "butler",
+      "question": "And when did you leave it?",
+      "reply": "I departed the pantry at five minutes to ten, proceeding immediately through the Great Hall to join Mrs Pratt for her evening supper in the kitchen. I remained there until half past ten when my duties were finally concluded and I returned to serve his Lordship in the Study.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_end": "21:55"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "21:55", "t_end": "22:30"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "t_start": "22:30"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "with", "object": "cook", "t_start": "21:55", "t_end": "22:30"},
+        {"subject_id": "butler", "predicate": "located_at", "object": "hall", "t_start": "21:55"}
+      ]
+    },
+    {
+      "id": "B37", "speaker": "butler",
+      "question": "Did anyone else go into the study between half past nine and ten?",
+      "reply": "No one entered the Study during that interval save for myself, sir. I was alone within those walls at the precise moment the poison was administered, and my footsteps were the only sound heard before Elsie's cry signaled the end of your Lord's life.",
+      "required": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "t_start": "21:30", "t_end": "22:00"}
+      ],
+      "optional": [
+        {"subject_id": "butler", "predicate": "did", "object": "poison", "any_time": true},
+        {"subject_id": "butler", "predicate": "heard", "object": "cry", "any_time": true}
+      ]
+    },
+    {
+      "id": "M1", "speaker": "maid",
+      "question": "Miss Marsh, I know this is a shock. Walk me through your evening.",
+      "reply": "Oh, s-sorry, sir! I-I am so very sorry about L-Lord Ashworth... Y-Yes, I was up in the upstairs rooms from seven o'clock, turning down the beds and laying the fires. Then later on, after nine, I mended some linen all by myself in the linen room. And then at twenty to eleven I just took the post down here, where I found L-Lord Ashworth...",
+      "required": [
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "t_start": "19:00"},
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "t_start": "21:00"},
+        {"subject_id": "maid", "predicate": "located_at", "object": "study", "t_start": "22:40"}
+      ],
+      "optional": []
+    },
+    {
+      "id": "M3", "speaker": "maid",
+      "question": "And at nine?",
+      "reply": "At nine I was still in the linen room, mending things alone for about thirty minutes. Just sitting there by myself, sir, working on the fabric until it became time to take the post down.",
+      "required": [
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "t_start": "21:00"}
+      ],
+      "optional": []
+    },
+    {
+      "id": "M5", "speaker": "maid",
+      "question": "How well do you know Mr Julian?",
+      "reply": "I-I've hardly ever spoken to Mr Julian at all, sir. He is my young master's cousin, yes, but we never really talk about anything personal, just... just our duties. I am terribly sorry if my answer sounds strange, but I assure you I have never seen him alone in the garden before tonight.",
+      "required": [
+        {"subject_id": "maid", "predicate": "relationship", "object": "nephew", "modality": "denied", "any_time": true}
+      ],
+      "optional": [
+        {"subject_id": "maid", "predicate": "saw", "object": "nephew", "modality": "denied", "any_time": true},
+        {"subject_id": "maid", "predicate": "saw", "object": "nephew", "any_time": true}
+      ]
+    },
+    {
+      "id": "M7", "speaker": "maid",
+      "question": "At what time did you take the post down to the study?",
+      "reply": "It was exactly twenty to eleven, sir! I took the letter tray from upstairs and walked straight over to the Study door, hoping maybe it would be quiet before I made a disturbance... Oh, I am so terribly sorry, sir. Please forgive me.",
+      "required": [
+        {"subject_id": "maid", "predicate": "located_at", "object": "study", "t_start": "22:40"}
+      ],
+      "optional": [
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "any_time": true}
+      ]
+    },
+    {
+      "id": "M10", "speaker": "maid",
+      "question": "Where was Mr Hobbs between half past nine and ten?",
+      "reply": "I-I don't recall where Mr Hobbs was during that specific hour, sir. I was busy with the beds and then the linen, and he came in shortly after I found L-Lord Ashworth dead, so before then I didn't pay much attention to his movements. Oh, s-sorry!",
+      "required": [],
+      "optional": [
+        {"subject_id": "butler", "predicate": "located_at", "object": "study", "t_start": "22:45"},
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "any_time": true}
+      ]
+    },
+    {
+      "id": "M12", "speaker": "maid",
+      "question": "Mrs Pratt says she saw you by the fountain from her kitchen window at about nine, with Mr Julian. Is that true?",
+      "reply": "N-n-no, sir, that is not t-true at all! I was busy in the linen room the whole time and h-have no idea what Miss Pratt saw... I swear I h-have never seen M-Mr Julian near the f-fountain before tonight.",
+      "required": [
+        {"subject_id": "maid", "predicate": "located_at", "object": "garden", "modality": "denied", "any_time": true},
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "any_time": true}
+      ],
+      "optional": [
+        {"subject_id": "maid", "predicate": "with", "object": "nephew", "modality": "denied", "any_time": true},
+        {"subject_id": "maid", "predicate": "saw", "object": "nephew", "modality": "denied", "any_time": true}
+      ]
+    },
+    {
+      "id": "M14", "speaker": "maid",
+      "question": "What did you and Mr Julian talk about?",
+      "reply": "I-I d-did not speak to M-Mr Julian at all, sir, certainly not out here in the garden! I was mending linen in the linen room until after nine, and then I went inside; we have never discussed anything personal with each other. Oh, s-sorry, please don't be mad!",
+      "required": [
+        {"subject_id": "maid", "predicate": "located_at", "object": "upstairs", "t_end": "21:00"}
+      ],
+      "optional": [
+        {"subject_id": "maid", "predicate": "with", "object": "nephew", "modality": "denied", "any_time": true},
+        {"subject_id": "maid", "predicate": "did", "object": "speak to julian", "modality": "denied", "any_time": true},
+        {"subject_id": "maid", "predicate": "located_at", "object": "garden", "modality": "denied", "any_time": true},
+        {"subject_id": "maid", "predicate": "relationship", "object": "nephew", "modality": "denied", "any_time": true}
+      ]
+    }
+  ]
+}

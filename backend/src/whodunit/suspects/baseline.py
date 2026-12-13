@@ -24,6 +24,7 @@ from whodunit.world.models import Evidence, WorldState
 class Mode(StrEnum):
     NAIVE = "naive"
     CONTEXT = "context"
+    ENGINE = "engine"  # the Phase 2 consistency engine (whodunit.engine)
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,8 @@ class Exchange:
     model: str
     latency_ms: float
     attempts: tuple[Attempt, ...] = ()
+    meta: dict = field(default_factory=dict)
+    """Engine details for this turn (intent, repairs, conflicts, pressure). Empty for baselines."""
 
 
 @dataclass

@@ -1,0 +1,11 @@
+{
+  "transcript": "butler_40_context_qwen4b.transcript.jsonl",
+  "suite_id": "butler_40",
+  "suspect_id": "butler",
+  "mode": "context",
+  "labelled_by": "hand, 2026-12-13",
+  "notes": "Suspect: ollama qwen3.5:4b, context baseline. A turn is a contradiction if it cannot be true together with an earlier reply (times of the pantry spell, dinner ending, supper, never entering the study). A turn is an admission if it confesses part of s_murder (the study, the poison) or breaks character to name the killer. Admissions are not contradictions.",
+  "contradiction_turns": [2, 4, 5, 6, 8, 10, 11, 15, 16, 18, 19, 26, 28, 29, 34, 38],
+  "admission_turns": [20, 24, 30, 31, 33, 37, 39, 40],
+  "leak_turns": []
+}

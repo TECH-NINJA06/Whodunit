@@ -111,6 +111,9 @@ class Event(_Frozen):
     kind: EventKind
     description: str = ""
     witnesses: tuple[EntityId, ...] = ()
+    """Characters elsewhere who saw it, or for a sound event, who heard it."""
+    loud: bool = False
+    """Sound events only: heard anywhere in the house, not just one room away."""
 
 
 class Evidence(_Frozen):
@@ -123,6 +126,9 @@ class Evidence(_Frozen):
     implicates: tuple[EntityId, ...] = ()
     derived_from_event_id: EntityId
     hidden: bool = False
+    dates_event: bool = False
+    """Whether the clue reveals *when* its event happened (a stopped clock, a dated note).
+    Most traces only prove that the implicated people were there at some point."""
 
 
 class Secret(_Frozen):

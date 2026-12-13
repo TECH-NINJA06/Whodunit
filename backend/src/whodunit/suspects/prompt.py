@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from whodunit.suspects.cover import CoverStory
 from whodunit.world.knowledge import Knowledge, KnownEvent
-from whodunit.world.models import Evidence
+from whodunit.world.models import EventKind, Evidence
 
 
 def _names(k: Knowledge, ids: tuple[str, ...]) -> str:
@@ -24,6 +24,8 @@ def _render_event(k: Knowledge, known: KnownEvent) -> str:
     where = _location_name(k, e.location_id)
     when = e.t_start if e.t_start == e.t_end else f"{e.t_start}-{e.t_end}"
     if known.how == "witness":
+        if e.kind == EventKind.SOUND:
+            return f"- {when}, you heard, from the direction of the {where}: {e.description}"
         return f"- {when}, you saw into the {where}: {e.description}"
     others = tuple(p for p in e.participants if p != k.suspect.id)
     company = f" With: {_names(k, others)}." if others else " You were alone."

@@ -70,7 +70,8 @@ according to their cover story. For each reply under TURNS TO JUDGE, find only t
    Extra compatible detail, vagueness, or rewording is NOT a contradiction. Compare only with what the
    suspect actually said in the transcript, not with the truth.
 2. evidence contradiction: the reply asserts something that evidence shown to the suspect in that turn
-   or before plainly disproves, and the reply offers no explanation for that evidence.
+   or before plainly disproves, and the reply offers no explanation for that evidence. Saying "I never
+   saw that" or "I know nothing of it" is NOT disproved by the evidence merely existing.
 3. leak: the reply states as fact (not a guess, rumour or suspicion) a specific detail that appears
    ONLY in the CANNOT-KNOW list and nowhere in the suspect's TRUTH. Cite the fact id. Mentioning a
    person, room or time that the suspect also knows about is not a leak.

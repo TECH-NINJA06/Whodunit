@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/* Noir case board: dark warm room, paper cards, red string for contradictions. */
+@theme {
+  --color-noir: #0f0e0c;
+  --color-panel: #1a1815;
+  --color-panel-2: #23201c;
+  --color-line: #34302a;
+  --color-paper: #ece3cf;
+  --color-paper-dim: #d9cdb2;
+  --color-ink: #1d1b17;
+  --color-muted: #a39e93;
+  --color-blood: #b3312c;
+  --color-blood-dim: #5a1f1c;
+  --color-brass: #c9a227;
+  --color-moss: #6f8f5a;
+
+  --font-typewriter: var(--font-special-elite), "Courier New", monospace;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-noir);
+  color: #e8e2d6;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* Thin scrollbars inside panels. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* Paper texture for cards, made of gradients only. */
+.paper {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.35), transparent 40%),
+    linear-gradient(180deg, var(--color-paper), var(--color-paper-dim));
+  color: var(--color-ink);
+}

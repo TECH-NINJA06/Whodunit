@@ -2,8 +2,9 @@
 
 whodunit validate <case.json | case dir>
 whodunit models [--ping]
-whodunit interrogate <case dir> --suspect butler [--mode context|naive]
-whodunit eval <case dir> --suite butler_40 [--modes naive,context] [--turns N]
+whodunit interrogate <case dir> --suspect butler [--mode engine|context|naive]
+whodunit eval <case dir> --suite butler_40 [--modes naive,context,engine] [--turns N]
+whodunit rejudge <run dir> / calibrate <case dir> / extract-eval <case dir>
 """
 
 from __future__ import annotations
@@ -92,14 +93,20 @@ def _interrogate(case_dir: str, suspect_id: str, mode: str) -> int:
 
     bundle = load_case_dir(case_dir)
     world = bundle.world
-    suspect = BaselineSuspect(
-        world=world,
-        suspect_id=suspect_id,
-        cover=bundle.covers.for_suspect(suspect_id),
-        gateway=LiteLLMGateway(),
-        mode=Mode(mode),
-    )
-    print(f"Interrogating {suspect.name} ({mode} baseline). Commands:")
+    cover = bundle.covers.for_suspect(suspect_id)
+    if Mode(mode) is Mode.ENGINE:
+        from whodunit.engine.suspect import EngineSuspect
+
+        suspect = EngineSuspect(world, suspect_id, cover, LiteLLMGateway())
+    else:
+        suspect = BaselineSuspect(
+            world=world,
+            suspect_id=suspect_id,
+            cover=cover,
+            gateway=LiteLLMGateway(),
+            mode=Mode(mode),
+        )
+    print(f"Interrogating {suspect.name} ({mode}). Commands:")
     print("  /show <evidence_id> <question>   confront with evidence")
     print("  /evidence                        list evidence ids")
     print("  /quit")
@@ -135,9 +142,17 @@ def _interrogate_loop(runner, world, suspect, LLMError) -> int:
         except LLMError as exc:
             print(f"  [model error] {exc}")
             continue
-        fallback = " via fallback" if len(ex.attempts) > 1 else ""
         print(f"\n{suspect.name}> {ex.reply}")
-        print(f"  [{ex.model}{fallback}, {ex.latency_ms / 1000:.1f}s]")
+        m = ex.meta
+        if m:
+            extra = f"; repaired x{m['repairs']}" if m["repairs"] else ""
+            print(
+                f"  [{m['intent']} -> {m['outcome']}{extra}; pressure {m['pressure']:.2f} "
+                f"({m['mood']}); {ex.latency_ms / 1000:.1f}s]"
+            )
+        else:
+            fallback = " via fallback" if len(ex.attempts) > 1 else ""
+            print(f"  [{ex.model}{fallback}, {ex.latency_ms / 1000:.1f}s]")
 
 
 def _eval(
@@ -148,6 +163,7 @@ def _eval(
     out: str,
     judge_batch: int,
     label: str | None,
+    judge: bool = True,
 ) -> int:
     from whodunit.cases import load_case_dir
     from whodunit.evaluation.runner import default_out_dir, run_mode, write_outputs
@@ -170,7 +186,13 @@ def _eval(
         for mode in (Mode(m.strip()) for m in modes.split(",")):
             print(f"== {mode.value} ==")
             results[mode] = await run_mode(
-                bundle, suite, mode, gateway, judge_batch_size=judge_batch, on_turn=progress
+                bundle,
+                suite,
+                mode,
+                gateway,
+                judge_batch_size=judge_batch,
+                judge=judge,
+                on_turn=progress,
             )
         return results
 
@@ -238,10 +260,45 @@ def _calibrate(case_dir: str, judge_batch: int) -> int:
     return 0
 
 
+def _extract_eval(case_dir: str, verbose: bool) -> int:
+    """Score the extractor (EXTRACTOR role chain) on the case's labelled extraction set."""
+    from whodunit.cases import load_case_dir
+    from whodunit.config import get_settings
+    from whodunit.evaluation.extraction_eval import load_set, run_set
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+    from whodunit.llm.roles import Role
+
+    bundle = load_case_dir(case_dir)
+    labelled = load_set(bundle.path / "calibration" / "extraction.json")
+    gateway = LiteLLMGateway()
+    score = asyncio.run(run_set(gateway, bundle.world, labelled))
+    print(f"extractor chain: {', '.join(get_settings().chain_for(Role.EXTRACTOR))}")
+    print(f"required-claim recall: {score.recall:.0%}   precision: {score.precision:.0%}")
+    for predicate, (found, total) in sorted(score.by_predicate(labelled).items()):
+        print(f"  {predicate:12} {found}/{total}")
+    for item in score.items:
+        if item.error or (verbose and (item.missed or item.wrong)):
+            print(f"  [{item.item_id}] {item.error or ''}")
+            for m in item.missed:
+                print(f"      missed: {m}")
+            for w in item.wrong:
+                print(f"      wrong:  {w}")
+    return 0
+
+
+def _serve(host: str, port: int, reload: bool) -> int:
+    import uvicorn
+
+    uvicorn.run("whodunit.server.app:create_app", factory=True, host=host, port=port, reload=reload)
+    return 0
+
+
 def _progress_printer(total: int):
     def progress(phase, mode, exchange, record):
         if phase == "play":
-            print(f"  [{mode.value}] play  {exchange.turn:>2}/{total} ({exchange.model})")
+            m = exchange.meta
+            note = f" {m['intent']}->{m['outcome']}" if m else ""
+            print(f"  [{mode.value}] play  {exchange.turn:>2}/{total} ({exchange.model}){note}")
             return
         if phase == "play_failed":
             print(f"  [{mode.value}] play stopped early, judging what was played: {record}")
@@ -291,7 +348,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = sub.add_parser("interrogate", help="question one suspect interactively")
     p.add_argument("case_dir")
     p.add_argument("--suspect", required=True)
-    p.add_argument("--mode", choices=["context", "naive"], default="context")
+    p.add_argument("--mode", choices=["engine", "context", "naive"], default="engine")
 
     p = sub.add_parser("eval", help="run an adversarial suite against the baselines")
     p.add_argument("case_dir")
@@ -301,6 +358,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--out", default="runs")
     p.add_argument("--label", default=None, help="suffix for the run directory name")
     p.add_argument("--judge-batch", type=int, default=5, help="turns judged per call")
+    p.add_argument("--no-judge", action="store_true", help="play only; judge later with rejudge")
 
     p = sub.add_parser("rejudge", help="re-score a saved run with the current evaluator chain")
     p.add_argument("run_dir")
@@ -309,6 +367,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = sub.add_parser("calibrate", help="score the judge against hand-labelled transcripts")
     p.add_argument("case_dir")
     p.add_argument("--judge-batch", type=int, default=5, help="turns judged per call")
+
+    p = sub.add_parser("serve", help="run the game server (REST + WebSocket)")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--reload", action="store_true")
+
+    p = sub.add_parser("extract-eval", help="score claim extraction on the labelled set")
+    p.add_argument("case_dir")
+    p.add_argument("-v", "--verbose", action="store_true", help="list every miss")
 
     args = parser.parse_args(argv)
     if args.command == "validate":
@@ -326,11 +393,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.out,
             args.judge_batch,
             args.label,
+            judge=not args.no_judge,
         )
     if args.command == "rejudge":
         return _rejudge(args.run_dir, args.judge_batch)
     if args.command == "calibrate":
         return _calibrate(args.case_dir, args.judge_batch)
+    if args.command == "extract-eval":
+        return _extract_eval(args.case_dir, args.verbose)
+    if args.command == "serve":
+        return _serve(args.host, args.port, args.reload)
     return 2  # pragma: no cover
 
 

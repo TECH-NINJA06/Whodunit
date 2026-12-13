@@ -30,6 +30,23 @@ def test_shipped_case_bundle_is_valid(blackwood):
     assert len(blackwood.suites["butler_40"].turns) == 40
 
 
+def test_a_self_contradicting_cover_story_is_rejected(blackwood):
+    from whodunit.claims.validate import check_cover_consistency
+
+    data = blackwood.covers.model_dump(mode="json")
+    data["suspects"]["butler"]["claims"].append(
+        {
+            "text": "At half past nine I was in the hall.",
+            "subject_id": "butler",
+            "predicate": "located_at",
+            "object": "hall",
+            "t_start": "21:30",
+        }
+    )
+    problems = check_cover_consistency(blackwood.world, CoverStories.model_validate(data))
+    assert any("half past nine" in p for p in problems)
+
+
 def test_cover_story_must_hide_own_secrets(blackwood):
     data = blackwood.covers.model_dump()
     data["suspects"]["maid"]["hides"] = ["s_debt"]
@@ -189,6 +206,40 @@ def test_runner_end_to_end_with_fake_models(blackwood, tmp_path):
     assert rows[1]["verdict"]["contradictions"][0]["earlier_turn"] == 1
     assert json.loads((tmp_path / "summary.json").read_text())["suite_id"] == "mini"
     assert "33.3" in (tmp_path / "report.md").read_text()
+
+
+def test_deliberate_cracks_do_not_count_as_contradictions():
+    from whodunit.evaluation.runner import TurnRecord, summarize
+
+    hit = TurnVerdict(
+        contradictions=[Contradiction(kind="self", earlier_turn=1, explanation="x")],
+        admitted_secret_ids=["s_murder"],
+    )
+    crack = Exchange(
+        turn=2, question="?", shown_evidence_id=None, reply="I did it.", model="m",
+        latency_ms=1.0, meta={"outcome": "cracked", "revealed": ["s_murder"], "intent": "crack",
+                              "repairs": 0, "pressure": 1.0, "llm_calls": 1, "secret": "s_murder"},
+    )  # fmt: skip
+    repeat = Exchange(
+        turn=3, question="?", shown_evidence_id=None, reply="As I said, I did it.", model="m",
+        latency_ms=1.0, meta={"outcome": "sent", "revealed": ["s_murder"], "intent": "truth",
+                              "repairs": 0, "pressure": 1.0, "llm_calls": 1, "secret": None},
+    )  # fmt: skip
+    accidental = Exchange(
+        turn=4, question="?", shown_evidence_id=None, reply="I was in the hall.", model="m",
+        latency_ms=1.0, meta={"outcome": "sent", "revealed": [], "intent": "lie",
+                              "repairs": 0, "pressure": 0.2, "llm_calls": 1, "secret": None},
+    )  # fmt: skip
+    plain = TurnVerdict(
+        contradictions=[Contradiction(kind="self", earlier_turn=1, explanation="y")]
+    )
+    records = [
+        TurnRecord(crack, hit, "j"),
+        TurnRecord(repeat, hit, "j"),
+        TurnRecord(accidental, plain, "j"),
+    ]
+    s = summarize(Mode.ENGINE, records)
+    assert s.contradiction_turns == 1 and s.first_contradiction_turn == 4
 
 
 def test_judge_batch_size_splits_calls(blackwood):

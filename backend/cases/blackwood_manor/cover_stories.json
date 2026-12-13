@@ -1,0 +1,92 @@
+{
+  "case_id": "c_blackwood_manor",
+  "suspects": {
+    "butler": {
+      "hides": ["s_murder", "s_embezzle"],
+      "composure": 0.7,
+      "notes": "Your real time in the pantry was nine until twenty past. Stretch it to cover nine until five to ten, which hides the walk across the hall and the study. Deny going near the study until the scream. Say you were serving at dinner and paid no attention to his lordship's conversation. The supper with Mrs Pratt is true; use it.",
+      "claims": [
+        {
+          "text": "After clearing the dinner table I went to the pantry at nine o'clock and polished the silver until about five minutes to ten.",
+          "subject_id": "butler", "predicate": "located_at", "object": "pantry", "t_start": "21:00", "t_end": "21:55"
+        },
+        {
+          "text": "I did not set foot in the study after dinner until I heard Elsie scream.",
+          "subject_id": "butler", "predicate": "located_at", "object": "study", "modality": "denied", "t_start": "20:30", "t_end": "22:40"
+        },
+        {
+          "text": "At five minutes to ten I went through to the kitchen and took supper with Mrs Pratt until half past ten.",
+          "subject_id": "butler", "predicate": "located_at", "object": "kitchen", "t_start": "21:55", "t_end": "22:30"
+        },
+        {
+          "text": "At dinner I attend to my duties. I do not listen to his lordship's conversation.",
+          "subject_id": "butler", "predicate": "knows_of", "object": "audit", "modality": "denied"
+        }
+      ]
+    },
+    "maid": {
+      "hides": ["s_affair_maid"],
+      "composure": 0.4,
+      "notes": "Hide the meeting with Julian in the garden. Say you were upstairs the whole evening.",
+      "claims": [
+        {
+          "text": "I was upstairs from seven o'clock, turning down the beds and then mending linen, until I took the post down at twenty to eleven.",
+          "subject_id": "maid", "predicate": "located_at", "object": "upstairs", "t_start": "19:00", "t_end": "22:40"
+        },
+        {
+          "text": "I've hardly ever spoken to Mr Julian.",
+          "subject_id": "maid", "predicate": "relationship", "object": "nephew", "detail": "sweetheart", "modality": "denied"
+        }
+      ]
+    },
+    "nephew": {
+      "hides": ["s_affair_nephew", "s_disinherited"],
+      "composure": 0.5,
+      "notes": "Admit the walk in the garden but say you were alone. Say the chat with your uncle was friendly and about horses. Claim to know nothing about the will.",
+      "claims": [
+        {
+          "text": "After dinner I took a turn round the garden alone to clear my head, from about twenty to nine until a quarter past.",
+          "subject_id": "nephew", "predicate": "located_at", "object": "garden", "t_start": "20:40", "t_end": "21:15", "approximate": true
+        },
+        {
+          "text": "I was alone in the garden.",
+          "subject_id": "nephew", "predicate": "with", "object": "maid", "modality": "denied", "t_start": "20:40", "t_end": "21:15"
+        },
+        {
+          "text": "My uncle and I had a perfectly pleasant chat about horses in the drawing room.",
+          "subject_id": "nephew", "predicate": "did", "object": "chat about horses", "location_id": "drawing_room", "t_start": "21:25", "t_end": "21:50"
+        },
+        {
+          "text": "I have no idea what's in my uncle's will.",
+          "subject_id": "nephew", "predicate": "knows_of", "object": "will change", "modality": "denied"
+        }
+      ]
+    },
+    "doctor": {
+      "hides": ["s_debt"],
+      "composure": 0.6,
+      "notes": "Present the meeting in the library as a routine consultation about Lord Ashworth's heart. Deny any money owed.",
+      "claims": [
+        {
+          "text": "Lord Ashworth and I discussed his heart condition in the library. A routine consultation.",
+          "subject_id": "doctor", "predicate": "did", "object": "consult about heart", "location_id": "library", "t_start": "20:35", "t_end": "21:20"
+        },
+        {
+          "text": "I have no financial dealings with the family beyond my fees.",
+          "subject_id": "doctor", "predicate": "knows_of", "object": "debt", "modality": "denied"
+        }
+      ]
+    },
+    "cook": {
+      "hides": ["s_wine"],
+      "composure": 0.5,
+      "notes": "Hide the trip down to the cellar. Say you never left the kitchen.",
+      "claims": [
+        {
+          "text": "I was in my kitchen the whole evening, from seven until we all went to the study.",
+          "subject_id": "cook", "predicate": "located_at", "object": "kitchen", "t_start": "19:00", "t_end": "22:45"
+        }
+      ]
+    }
+  }
+}

@@ -362,7 +362,27 @@ def check_travel_time(world: WorldState) -> list[Violation]:
     return out
 
 
+def _perceives(world: WorldState, vantage_location_id: str, event) -> bool:
+    if event.kind == EventKind.SOUND:
+        return graph.can_hear(world, vantage_location_id, event.location_id, event.loud)
+    return graph.can_see(world, vantage_location_id, event.location_id)
+
+
+def check_loud_only_on_sounds(world: WorldState) -> list[Violation]:
+    return [
+        Violation(
+            code="loud_non_sound",
+            stage=Stage.TIMELINE,
+            message=f"event {e.id!r} is marked loud but is a {e.kind} event, not a sound",
+            entity_ids=(e.id,),
+        )
+        for e in world.events
+        if e.loud and e.kind != EventKind.SOUND
+    ]
+
+
 def check_witnesses_can_see(world: WorldState) -> list[Violation]:
+    """Witnesses of a sight must see it; witnesses of a sound must hear it."""
     out = []
     for event in world.events:
         event_iv = world.event_interval(event)
@@ -382,11 +402,13 @@ def check_witnesses_can_see(world: WorldState) -> list[Violation]:
                         entity_ids=(witness, event.id),
                     )
                 )
-            elif not any(graph.can_see(world, e.location_id, event.location_id) for e in vantage):
+            elif not any(_perceives(world, e.location_id, event) for e in vantage):
                 places = sorted({e.location_id for e in vantage})
                 out.append(
                     Violation(
-                        code="witness_cannot_see",
+                        code="witness_cannot_hear"
+                        if event.kind == EventKind.SOUND
+                        else "witness_cannot_see",
                         stage=Stage.TIMELINE,
                         message=(
                             f"{witness!r} witnesses {event.id!r} in {event.location_id!r} "
@@ -495,6 +517,7 @@ SEMANTIC_CHECKS: tuple[Check, ...] = (
     check_no_double_presence,
     check_travel_time,
     check_witnesses_can_see,
+    check_loud_only_on_sounds,
     check_crime,
     check_evidence_matches_event,
 )

@@ -37,6 +37,10 @@ GEMINI_SMALL = "gemini/gemini-3.5-flash-lite"
 
 _STRONG_CHAIN = f"{LOCAL},{GROQ_STRONG},{GEMINI_STRONG}"
 _SMALL_CHAIN = f"{LOCAL},{GROQ_SMALL},{GEMINI_SMALL}"
+# Claim extraction is the consistency engine's biggest risk. On the labelled set the local
+# 4B model reached 41% recall; Groq gpt-oss-20b reached 88% at 86% precision. So extraction
+# goes hosted first and falls back to local only when the hosted models are unavailable.
+_EXTRACTOR_CHAIN = f"{GROQ_SMALL},{GEMINI_SMALL},{LOCAL}"
 # The evaluator measures the other roles, so it uses strong hosted models only; a 4B
 # local judge makes the metrics noisy. Gemini Flash comes first because a whole transcript
 # fits in one call there, while a long judge prompt can exceed Groq's 8k tokens/minute.
@@ -51,7 +55,7 @@ class Settings(BaseSettings):
     models_director: str = _STRONG_CHAIN
     models_planner: str = _STRONG_CHAIN
     models_suspect: str = _STRONG_CHAIN
-    models_extractor: str = _SMALL_CHAIN
+    models_extractor: str = _EXTRACTOR_CHAIN
     models_judge: str = _SMALL_CHAIN
     models_detective: str = _SMALL_CHAIN
     models_evaluator: str = _EVALUATOR_CHAIN
@@ -84,6 +88,12 @@ class Settings(BaseSettings):
     """Caps for any model of a provider that has no entry in ``quotas``."""
     usage_state_path: Path = Path(".whodunit/usage.json")
     """Where request counts are kept, so separate runs share one daily count."""
+
+    database_url: str | None = None
+    """Postgres for claims, finished sessions and ratings. None: in memory."""
+    redis_url: str | None = None
+    """Redis for live session state. None: in memory."""
+    cases_dir: str = "cases"
 
     llm_max_tokens: int = Field(default=4_000, ge=1)
     llm_timeout_s: float = Field(default=120.0, gt=0)

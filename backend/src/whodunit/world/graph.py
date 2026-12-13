@@ -41,6 +41,16 @@ def min_travel_minutes(world: WorldState, from_id: str, to_id: str) -> int | Non
     return max(0, distance - 1) * world.clock.step_minutes
 
 
+def can_hear(
+    world: WorldState, listener_location_id: str, source_location_id: str, loud: bool = False
+) -> bool:
+    """A sound carries to the same or an adjacent room; a loud one, anywhere reachable."""
+    distance = hops(world, listener_location_id, source_location_id)
+    if distance is None:
+        return False
+    return loud or distance <= 1
+
+
 def can_see(world: WorldState, viewer_location_id: str, target_location_id: str) -> bool:
     """Whether someone standing in one location can see into another."""
     if viewer_location_id == target_location_id:
