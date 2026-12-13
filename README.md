@@ -8,8 +8,6 @@ You get a case file, a house full of suspects and a limited number of actions. Q
 the suspects, search the rooms, confront people with what you find, then name the
 killer, the method and the motive. Afterwards, the replay shows every lie you were told.
 
-The design specification is `Whodunit Engine — Technical Specification.pdf`.
-
 ---
 
 ## How a game plays
