@@ -11,15 +11,23 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
 # 1. Postgres + Redis (optional: without Docker the server keeps games in memory).
+# Docker writes warnings to stderr (e.g. "No blkio throttle" under WSL), which Windows
+# PowerShell 5.1 turns into terminating errors under "Stop"; judge by exit code instead.
+$ErrorActionPreference = "Continue"
 docker info *> $null
-if ($LASTEXITCODE -eq 0) {
+$dockerUp = $LASTEXITCODE -eq 0
+if ($dockerUp) {
     Write-Host "Starting Postgres and Redis..." -ForegroundColor Cyan
     Push-Location $root
-    docker compose up -d | Out-Null
+    docker compose up -d *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "docker compose failed: games will be kept in memory only." -ForegroundColor Yellow
+    }
     Pop-Location
 } else {
     Write-Host "Docker is not running: games will be kept in memory only." -ForegroundColor Yellow
 }
+$ErrorActionPreference = "Stop"
 
 # 2. Ollama, for the local suspect model.
 try {
