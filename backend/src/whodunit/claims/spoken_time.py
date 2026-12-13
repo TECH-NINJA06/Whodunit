@@ -119,6 +119,31 @@ def parse_spoken_time(phrase: str, *, after: str | None = None) -> str | None:
     return None
 
 
+_HOUR_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight",
+               "nine", "ten", "eleven"]  # fmt: skip
+_MIN_WORDS = {5: "five", 10: "ten", 20: "twenty", 25: "twenty-five"}
+
+
+def to_spoken(hhmm: str) -> str:
+    """'21:30' -> 'half past nine'; '21:55' -> 'five to ten'; '21:07' -> '9:07'."""
+    h, m = map(int, hhmm.split(":"))
+    word = _HOUR_WORDS[h % 12]
+    nxt = _HOUR_WORDS[(h + 1) % 12]
+    if m == 0:
+        return "midnight" if h == 0 else f"{word} o'clock"
+    if m == 15:
+        return f"a quarter past {word}"
+    if m == 30:
+        return f"half past {word}"
+    if m == 45:
+        return f"a quarter to {nxt}"
+    if m in _MIN_WORDS:
+        return f"{_MIN_WORDS[m]} past {word}"
+    if 60 - m in _MIN_WORDS:
+        return f"{_MIN_WORDS[60 - m]} to {nxt}"
+    return f"{h % 12 or 12}:{m:02d}"
+
+
 def _next_hour_for(amount: int, direction: str, after: str | None) -> int | None:
     """The hour that makes '<amount> past/to' fall first after the anchor."""
     if after is None:

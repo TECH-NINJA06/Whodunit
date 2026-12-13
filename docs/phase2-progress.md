@@ -66,6 +66,58 @@ evidence existing.
 4. **Judge.** The evidence rule is clarified. This needs `whodunit calibrate` before the
    next measured run.
 
+## Second measurement (2026-12-13, after the fixes above)
+
+**Judge re-calibration** (after the evidence-rule change), on the same hand-labelled
+transcript, at 5 turns per call:
+
+| | Recall | Precision |
+|---|---|---|
+| Contradictions | 13/16 (81%) | 13/16 (81%) |
+| Admissions | 5/8 (62%) | 5/7 (71%) |
+
+Compared with the first calibration (88% recall, 74% precision on contradictions;
+3 of 8 admissions found), the judge now catches fewer contradictions but raises fewer
+false alarms, and catches admissions much better. It also raised 2 false leak flags.
+
+**Engine v2 on `butler_40`:** 8 turns with a contradiction, so **20 per 100**, first at
+turn 6. The suspect was local `qwen3.5:4b`; extraction ran on Groq `gpt-oss-20b` with
+Gemini Flash-Lite as fallback.
+
+| Outcome | Turns |
+|---|---|
+| sent | 29 |
+| repaired | 4 |
+| deflected | 5 |
+| cracked | 2 (the lesser secret at turn 27, the murder at turn 30) |
+
+Repair success was 44%. Latency p50 was 2.8 s, but p95 was 51 s because of rate-limit
+waits.
+
+This is worse than v1's 7.5, but the two runs are not directly comparable: the judge
+prompt changed between them, and one 40-turn run of a 4B drafting model varies a lot.
+Reading the 8 findings:
+
+- **Free-text contradictions.** Turns 22-23 contradict each other about the key ("I alone
+  keep the keys" against "I know nothing of that key"). These statements fall outside the
+  claim vocabulary, so only layer 5, the LLM check for free-form claims, can catch them. It
+  is not built yet.
+- **Time drift in adjacent rooms.** Turns 6 and 8: "at half past eight in the dining room"
+  and "at half past eight in the kitchen". Two moments in adjacent rooms are allowed, as a
+  doorway, so the checks let them through.
+- **A judge false positive.** Turn 17: "no tracks observed" is not disproved by the
+  footprints existing.
+
+**Conclusion.** The local 4B model is the weak link for drafting answers; the checks can
+only block what extraction sees. Next on fresh quota:
+
+1. **A hosted-suspect run.** Drafting on Groq `gpt-oss-20b`, extraction on the same model,
+   judging on `gpt-oss-120b`.
+2. **Layer 5.** An LLM check for free-form claims, run only when a reply has free-form
+   statements.
+3. **Several runs per configuration**, reporting the mean and spread instead of a single
+   number.
+
 ## Next steps
 
 1. **Re-run `butler_40` with extraction pinned to hosted models.** Use Groq `gpt-oss-20b`

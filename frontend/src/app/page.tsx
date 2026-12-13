@@ -2,8 +2,9 @@
 
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { Commission } from "@/components/Commission";
 import { type CaseSummary, type Difficulty, type Opening, ApiError, api } from "@/lib/api";
 
 const LEVELS: { id: Difficulty; actions: number; blurb: string }[] = [
@@ -19,11 +20,15 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState<string | null>(null);
 
-  useEffect(() => {
-    api<CaseSummary[]>("/cases")
+  const loadCases = useCallback(() => {
+    api<CaseSummary[]>("/cases?include_drafts=true")
       .then(setCases)
       .catch((e: ApiError) => setError(e.message));
   }, []);
+
+  useEffect(() => {
+    loadCases();
+  }, [loadCases]);
 
   const start = async (caseId: string) => {
     setStarting(caseId);
@@ -88,7 +93,17 @@ export default function Home() {
             <div>
               <p className="font-typewriter text-xs tracking-widest text-ink/60 uppercase">{c.theme}</p>
               <p className="mt-1 font-typewriter text-xl">The death of {c.victim}</p>
-              <p className="text-sm text-ink/70">{c.suspects} suspects</p>
+              <p className="text-sm text-ink/70">
+                {c.suspects} suspects
+                {c.status === "draft" && (
+                  <span
+                    className="ml-2 rounded border border-ink/30 px-1.5 text-[10px] tracking-wider uppercase"
+                    title="Written by the Director; not yet checked by the Verifier"
+                  >
+                    generated draft
+                  </span>
+                )}
+              </p>
             </div>
             <button
               onClick={() => start(c.case_id)}
@@ -100,6 +115,8 @@ export default function Home() {
           </li>
         ))}
       </ul>
+
+      <Commission onDone={loadCases} />
 
       <section className="mt-12 grid gap-4 text-sm text-muted sm:grid-cols-2">
         <div>

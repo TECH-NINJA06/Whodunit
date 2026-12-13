@@ -132,7 +132,9 @@ def summarize(mode: Mode, records: list[TurnRecord]) -> ModeSummary:
         latency_p95_ms=round(_percentile(latencies, 0.95), 1),
         suspect_models=dict(Counter(r.exchange.model for r in records)),
         judge_models=dict(Counter(r.judge_model for r in judged if r.judge_model)),
-        fallbacks=sum(1 for r in records if len(r.exchange.attempts) > 1),
+        # A fallback is a reply where some model call failed and another took over; the
+        # engine makes several successful calls per reply, so count failures, not calls.
+        fallbacks=sum(1 for r in records if any(not a.ok for a in r.exchange.attempts)),
         engine=engine_metrics(records),
     )
 

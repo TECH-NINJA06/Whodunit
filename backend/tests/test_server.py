@@ -162,10 +162,72 @@ def test_replay_locked_until_accused_and_errors_are_json(setup):
     assert client.post(f"/sessions/{sid}/rating", json={"fun": 9, "fair": True}).status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("origin", "allowed"),
+    [
+        ("http://localhost:3000", True),
+        ("http://192.168.1.20:3000", True),  # a playtester on the same Wi-Fi
+        ("http://10.0.0.5:3000", True),
+        ("http://172.20.1.1:3000", True),
+        ("http://evil.example.com", False),
+        ("http://172.40.1.1:3000", False),  # not a private range
+    ],
+)
+def test_cors_allows_this_machine_and_the_lan_only(setup, origin, allowed):
+    client, _ = setup
+    r = client.get("/health", headers={"Origin": origin})
+    assert (r.headers.get("access-control-allow-origin") == origin) is allowed
+
+
 def test_later_phase_endpoints_say_so(setup):
     client, _ = setup
-    assert client.post("/cases/generate").status_code == 501
     assert client.post("/arena/runs").status_code == 501
+    assert client.get("/jobs/nope").status_code == 404
+
+
+def test_generate_a_case_through_the_job_api(tmp_path):
+    import time
+
+    from test_director import DECOYS, beats, cast, covers, evidence, floor_plan, premise
+
+    from whodunit.director.director import Director
+
+    gateway = FakeGateway(
+        {
+            Role.DIRECTOR: [premise(), cast(), floor_plan(), beats(), evidence(), DECOYS],
+            Role.PLANNER: covers(),
+        }
+    )
+    manager = SessionManager(
+        discover_cases(BLACKWOOD_DIR.parent),
+        gateway,
+        claims=InMemoryClaimStore(),
+        hot=InMemoryHotStore(),
+        durable=InMemoryDurableStore(),
+    )
+
+    def factory(n, report):
+        return Director(gateway, out_dir=tmp_path, n_suspects=4, on_progress=report)
+
+    with TestClient(create_app(manager, stream_delay_s=0, director_factory=factory)) as client:
+        r = client.post("/cases/generate", json={"seed": 7, "suspects": 4})
+        assert r.status_code == 202
+        job_id = r.json()["job_id"]
+        for _ in range(100):
+            job = client.get(f"/jobs/{job_id}").json()
+            if job["status"] in {"done", "failed"}:
+                break
+            time.sleep(0.05)
+        assert job["status"] == "done", job
+        assert job["result"]["case_id"] == "c_gen_7" and job["result"]["within_gate"]
+        assert any("beats: attempt 1" in line for line in job["progress"])
+
+        # A draft: hidden from the pool by default, playable on request.
+        assert all(c["case_id"] != "c_gen_7" for c in client.get("/cases").json())
+        drafts = client.get("/cases", params={"include_drafts": True}).json()
+        assert {"c_gen_7", "c_blackwood_manor"} <= {c["case_id"] for c in drafts}
+        opening = client.post("/sessions", json={"case_id": "c_gen_7"}).json()
+        assert opening["case_file"]["victim"]["name"] == "Silas Crane"
 
 
 @pytest.mark.skipif(not os.environ.get("WHODUNIT_REDIS_URL"), reason="no Redis configured")

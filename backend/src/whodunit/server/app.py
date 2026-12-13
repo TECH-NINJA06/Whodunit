@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from whodunit.game.session import GameError, GameSession
+from whodunit.server.jobs import JobQueue
 from whodunit.server.manager import SessionManager
 from whodunit.world.models import Difficulty
 
@@ -42,6 +43,7 @@ STATUS = {
     "unknown_suspect": 404,
     "unknown_location": 404,
     "unknown_claim": 404,
+    "unknown_job": 404,
     "evidence_not_found": 400,
     "out_of_actions": 409,
     "case_closed": 409,
@@ -66,7 +68,33 @@ class Rating(BaseModel):
     comment: str = Field(default="", max_length=2000)
 
 
-def create_app(manager: SessionManager | None = None, *, stream_delay_s: float = 0.03) -> FastAPI:
+class GenerateCase(BaseModel):
+    theme: str | None = Field(default=None, max_length=300)
+    seed: int | None = None
+    suspects: int = Field(default=5, ge=4, le=8)
+
+
+def _director_runner(manager: SessionManager, director_factory):
+    """A job runner that generates a case and adds it to the pool as a draft."""
+
+    async def run(params: dict[str, Any], report) -> dict[str, Any]:
+        from whodunit.cases import load_case_dir
+
+        director = director_factory(params.get("suspects", 5), report)
+        result = await director.generate(seed=params.get("seed"), theme=params.get("theme"))
+        if result.ok:
+            manager.register(load_case_dir(result.case_dir))
+        return result.to_json()
+
+    return run
+
+
+def create_app(
+    manager: SessionManager | None = None,
+    *,
+    stream_delay_s: float = 0.03,
+    director_factory=None,
+) -> FastAPI:
     """Build the app. Pass a ready ``manager`` (tests); otherwise it is built from settings
     at startup."""
 
@@ -81,10 +109,27 @@ def create_app(manager: SessionManager | None = None, *, stream_delay_s: float =
         for close in closers:
             await close()
 
+    if director_factory is None:
+
+        def director_factory(n_suspects: int, report):
+            from whodunit.config import get_settings
+            from whodunit.director.director import Director
+
+            return Director(
+                app.state.manager.gateway,
+                out_dir=Path(get_settings().cases_dir) / "generated",
+                n_suspects=n_suspects,
+                on_progress=report,
+            )
+
     app = FastAPI(title="Whodunit Engine", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+        # This machine and private networks (LAN playtests); never public origins.
+        allow_origin_regex=(
+            r"http://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+"
+            r"|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?"
+        ),
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -104,16 +149,20 @@ def create_app(manager: SessionManager | None = None, *, stream_delay_s: float =
         return {"ok": True, "cases": len(mgr().cases)}
 
     @app.get("/cases")
-    async def list_cases(difficulty: Difficulty | None = None):
+    async def list_cases(difficulty: Difficulty | None = None, include_drafts: bool = False):
+        """The playable pool. Generated cases are drafts until the Verifier (Phase 5) signs
+        them off; pass include_drafts=true to play them anyway."""
         return [
             {
                 "case_id": b.world.case.id,
                 "theme": b.world.case.theme,
                 "victim": b.world.victim.name,
                 "suspects": len(b.world.suspects),
+                "status": b.world.case.status.value,
                 "difficulties": [d.value for d in Difficulty],
             }
             for b in mgr().cases.values()
+            if include_drafts or b.world.case.status.value != "draft"
         ]
 
     @app.post("/sessions", status_code=201)
@@ -157,13 +206,22 @@ def create_app(manager: SessionManager | None = None, *, stream_delay_s: float =
             "ratings": rows,
         }
 
-    @app.post("/cases/generate", status_code=501)
-    async def generate():
-        return {"message": "case generation arrives with the Director (Phase 4)"}
+    @app.post("/cases/generate", status_code=202)
+    async def generate(body: GenerateCase):
+        job_id = await jobs().submit(body.model_dump())
+        return {"job_id": job_id}
 
-    @app.get("/jobs/{job_id}", status_code=501)
+    @app.get("/jobs/{job_id}")
     async def job(job_id: str):
-        return {"message": "case generation jobs arrive with the Director (Phase 4)"}
+        record = await jobs().get(job_id)
+        if record is None:
+            raise GameError("unknown_job", f"no such job: {job_id}")
+        return record
+
+    def jobs() -> JobQueue:
+        if getattr(app.state, "jobs", None) is None:
+            app.state.jobs = JobQueue(mgr().hot, _director_runner(mgr(), director_factory))
+        return app.state.jobs
 
     @app.post("/arena/runs", status_code=501)
     async def arena():

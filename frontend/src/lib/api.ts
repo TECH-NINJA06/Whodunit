@@ -1,7 +1,19 @@
 // Types and REST helpers for the Whodunit game server (backend/src/whodunit/server/app.py).
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
-export const WS_URL = API_URL.replace(/^http/, "ws");
+// The game server address. Set NEXT_PUBLIC_API_URL to pin it; otherwise use the host the
+// page was loaded from, so a friend opening http://<your-ip>:3000 on the LAN talks to
+// http://<your-ip>:8000 without rebuilding.
+export function apiUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
+  }
+  return "http://127.0.0.1:8000";
+}
+
+export function wsUrl(): string {
+  return apiUrl().replace(/^http/, "ws");
+}
 
 export type Difficulty = "easy" | "normal" | "hard";
 
@@ -22,7 +34,15 @@ export interface CaseSummary {
   theme: string;
   victim: string;
   suspects: number;
+  status: "draft" | "verified" | "live" | "closed";
   difficulties: Difficulty[];
+}
+
+export interface Job {
+  job_id: string;
+  status: "queued" | "running" | "done" | "failed";
+  progress: string[];
+  result?: { ok: boolean; case_id?: string; error?: string; elapsed_s?: number };
 }
 
 export interface CaseFile {
@@ -134,14 +154,14 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${apiUrl()}${path}`, {
       ...init,
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
   } catch {
     throw new ApiError(
       "offline",
-      `Cannot reach the game server at ${API_URL}. Start it with: uv run whodunit serve`,
+      `Cannot reach the game server at ${apiUrl()}. Start it with: uv run whodunit serve`,
     );
   }
   const body = await res.json().catch(() => ({}));

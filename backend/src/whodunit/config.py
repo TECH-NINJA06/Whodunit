@@ -52,8 +52,10 @@ class Settings(BaseSettings):
         env_prefix="WHODUNIT_", env_file=".env", extra="ignore", populate_by_name=True
     )
 
-    models_director: str = _STRONG_CHAIN
-    models_planner: str = _STRONG_CHAIN
+    # Writing a whole mystery is the hardest reasoning job in the system: hosted first.
+    # The planner (cover stories, the most calls per case) uses the 20b model's own quota.
+    models_director: str = f"{GROQ_STRONG},{GEMINI_STRONG},{LOCAL}"
+    models_planner: str = f"{GROQ_SMALL},{GEMINI_SMALL},{LOCAL}"
     models_suspect: str = _STRONG_CHAIN
     models_extractor: str = _EXTRACTOR_CHAIN
     models_judge: str = _SMALL_CHAIN

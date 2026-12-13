@@ -242,6 +242,24 @@ def test_deliberate_cracks_do_not_count_as_contradictions():
     assert s.contradiction_turns == 1 and s.first_contradiction_turn == 4
 
 
+def test_fallbacks_count_failed_calls_not_calls():
+    from whodunit.evaluation.runner import TurnRecord, summarize
+    from whodunit.llm.gateway import Attempt
+
+    ok = Attempt(model="a", ok=True)
+    failed = Attempt(model="b", ok=False, error="429")
+
+    def ex(turn, attempts):
+        return Exchange(turn=turn, question="?", shown_evidence_id=None, reply="r", model="a",
+                        latency_ms=1.0, attempts=tuple(attempts))  # fmt: skip
+
+    records = [
+        TurnRecord(ex(1, [ok, ok, ok]), TurnVerdict(), "j"),  # engine: draft + extract
+        TurnRecord(ex(2, [failed, ok]), TurnVerdict(), "j"),  # a real fallback
+    ]
+    assert summarize(Mode.ENGINE, records).fallbacks == 1
+
+
 def test_judge_batch_size_splits_calls(blackwood):
     suite = _mini_suite()
     gateway = FakeGateway(

@@ -286,6 +286,52 @@ def _extract_eval(case_dir: str, verbose: bool) -> int:
     return 0
 
 
+def _generate(count: int, seed: int | None, theme: str | None, suspects: int, out: str) -> int:
+    """Generate cases with the Director and report the Phase 4 gate metric."""
+    import json
+    import random
+    from datetime import datetime
+
+    from whodunit.director.director import Director
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+
+    director = Director(LiteLLMGateway(), out_dir=Path(out), n_suspects=suspects)
+    seeds = (
+        [seed + i for i in range(count)]
+        if seed is not None
+        else [random.randrange(1, 10**6) for _ in range(count)]
+    )
+
+    async def run_all():
+        results = []
+        for s in seeds:
+            print(f"== case seed {s} ==")
+            r = await director.generate(seed=s, theme=theme)
+            attempts = ", ".join(f"{n}:{st.attempts}" for n, st in r.stages.items())
+            status = "OK" if r.ok else f"FAILED ({r.error})"
+            print(f"  {status}  arc={r.arc}  {r.elapsed_s}s  attempts[{attempts}]")
+            if r.case_dir:
+                print(f"  wrote {r.case_dir}")
+            results.append(r)
+        return results
+
+    results = asyncio.run(run_all())
+    within = sum(r.within_gate for r in results)
+    valid = sum(r.ok for r in results)
+    print(
+        f"\nvalid {valid}/{len(results)}; within two attempts per stage {within}/{len(results)}"
+        f" ({100 * within / len(results):.0f}%, gate > 90%)"
+    )
+    report = Path("runs") / f"{datetime.now():%Y%m%d-%H%M%S}-director"
+    report.mkdir(parents=True, exist_ok=True)
+    (report / "report.json").write_text(
+        json.dumps([r.to_json() for r in results], indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"report: {report / 'report.json'}")
+    return 0 if valid == len(results) else 1
+
+
 def _serve(host: str, port: int, reload: bool) -> int:
     import uvicorn
 
@@ -368,6 +414,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("case_dir")
     p.add_argument("--judge-batch", type=int, default=5, help="turns judged per call")
 
+    p = sub.add_parser("generate", help="generate cases with the Director (Phase 4)")
+    p.add_argument("--count", type=int, default=1)
+    p.add_argument("--seed", type=int, default=None, help="first seed (then +1 per case)")
+    p.add_argument("--theme", default=None, help="e.g. 'a snowbound ski lodge, 1950s'")
+    p.add_argument("--suspects", type=int, default=5)
+    p.add_argument("--out", default="cases/generated")
+
     p = sub.add_parser("serve", help="run the game server (REST + WebSocket)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
@@ -403,6 +456,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _extract_eval(args.case_dir, args.verbose)
     if args.command == "serve":
         return _serve(args.host, args.port, args.reload)
+    if args.command == "generate":
+        return _generate(args.count, args.seed, args.theme, args.suspects, args.out)
     return 2  # pragma: no cover
 
 

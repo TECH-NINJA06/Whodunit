@@ -18,10 +18,17 @@ from whodunit.world.models import Difficulty
 
 
 def discover_cases(cases_dir: Path) -> dict[str, CaseBundle]:
-    """Every valid, playable case directory under ``cases_dir``, by case id."""
+    """Every valid case directory under ``cases_dir`` (hand-written ones, and generated
+    drafts one level down in ``cases_dir/generated``), by case id."""
     cases = {}
-    for path in sorted(p for p in cases_dir.iterdir() if (p / "case.json").exists()):
-        bundle = load_case_dir(path)
+    paths = sorted(
+        {p.parent for p in [*cases_dir.glob("*/case.json"), *cases_dir.glob("*/*/case.json")]}
+    )
+    for path in paths:
+        try:
+            bundle = load_case_dir(path)
+        except (OSError, ValueError):
+            continue  # a broken or half-written case directory is skipped, not fatal
         if bundle.accusation is None or check_bundle(bundle):
             continue
         cases[bundle.world.case.id] = bundle
@@ -44,6 +51,10 @@ class SessionManager:
         self.hot = hot
         self.durable = durable
         self._live: dict[str, GameSession] = {}
+
+    def register(self, bundle: CaseBundle) -> None:
+        """Add a newly generated case to the pool."""
+        self.cases[bundle.world.case.id] = bundle
 
     def bundle(self, case_id: str) -> CaseBundle:
         if case_id not in self.cases:

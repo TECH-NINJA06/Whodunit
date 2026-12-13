@@ -11,7 +11,7 @@ import {
   type SessionResponse,
   type TranscriptTurn,
   ApiError,
-  WS_URL,
+  wsUrl,
   api,
 } from "./api";
 
@@ -222,7 +222,7 @@ export function useGame(sessionId: string) {
       .then((data) => !cancelled && dispatch({ type: "loaded", data }))
       .catch((e: ApiError) => !cancelled && dispatch({ type: "error", message: e.message }));
 
-    const socket = new WebSocket(`${WS_URL}/sessions/${sessionId}/ws`);
+    const socket = new WebSocket(`${wsUrl()}/sessions/${sessionId}/ws`);
     ws.current = socket;
     socket.onopen = () => dispatch({ type: "connected", value: true });
     socket.onclose = () => dispatch({ type: "connected", value: false });
