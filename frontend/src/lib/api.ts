@@ -42,7 +42,14 @@ export interface Job {
   job_id: string;
   status: "queued" | "running" | "done" | "failed";
   progress: string[];
-  result?: { ok: boolean; case_id?: string; error?: string; elapsed_s?: number };
+  result?: {
+    ok: boolean;
+    case_id?: string;
+    error?: string;
+    elapsed_s?: number;
+    /** Verification jobs: why the case was verified or rejected. */
+    reason?: string;
+  };
 }
 
 export interface CaseFile {

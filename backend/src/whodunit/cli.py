@@ -332,6 +332,79 @@ def _generate(count: int, seed: int | None, theme: str | None, suspects: int, ou
     return 0 if valid == len(results) else 1
 
 
+def _verify(
+    case_dirs: list[str],
+    runs: int,
+    profile: str,
+    difficulty: str | None,
+    rounds: int,
+    proof_only: bool,
+    write: bool,
+) -> int:
+    """Verify cases (Phase 5): the solvability proof, then simulated detectives."""
+    from whodunit.cases import load_case_dir
+    from whodunit.config import get_settings
+    from whodunit.verifier.proof import prove
+    from whodunit.verifier.verify import local_settings, verify
+    from whodunit.world.models import Difficulty
+
+    bundles = [load_case_dir(d) for d in case_dirs]
+    if proof_only:
+        for b in bundles:
+            p = prove(b.world, b.covers)
+            verdict = "solvable" if p.solvable else "NOT solvable"
+            print(f"{b.path}: {verdict}{' (fragile)' if p.fragile else ''}")
+            print(f"  paths to the killer: {', '.join(f.id for f in p.identifying_paths)}")
+            print(f"  method: {', '.join(f.id for f in p.method_facts)}")
+            print(f"  motive: {', '.join(f.id for f in p.motive_facts)}")
+            print(f"  cheapest solution: {p.cheapest_solution} actions")
+            for problem in p.problems:
+                print(f"  problem: {problem}")
+        return 0 if all(prove(b.world, b.covers).solvable for b in bundles) else 1
+
+    from whodunit.llm.litellm_gateway import LiteLLMGateway
+
+    settings = get_settings()
+    if profile == "local":
+        settings = local_settings(settings)
+    gateway = LiteLLMGateway(settings)
+    level = Difficulty(difficulty) if difficulty else None
+
+    def progress(kind, data):
+        if kind == "proof":
+            print(f"  proof: {'solvable' if data['solvable'] else 'NOT solvable'}")
+        elif kind == "run":
+            mark = "solved" if data["solved"] else "missed"
+            print(
+                f"  round {data['round']} run {data['run']}/{data['of']} "
+                f"{data['profile']:<15} {mark}  {data['actions']} actions  "
+                f"({data['calls']} calls so far)"
+            )
+        elif kind == "revise":
+            print(f"  {data['outcome']}: killer composure -> {data['composure']}")
+
+    async def run_all():
+        results = []
+        for b in bundles:
+            print(f"== {b.path} ==")
+            v = await verify(
+                b, gateway, runs=runs, difficulty=level, max_rounds=rounds, write=write,
+                on_progress=progress,
+            )  # fmt: skip
+            cost = v.meter.to_dict()
+            print(
+                f"  {'VERIFIED' if v.accepted else 'REJECTED'}: {v.reason}\n"
+                f"  cost: {cost['calls']} calls ({cost['hosted_calls']} hosted), "
+                f"{cost['seconds']}s"
+            )
+            results.append(v)
+        return results
+
+    results = asyncio.run(run_all())
+    print(f"\nverified {sum(v.accepted for v in results)}/{len(results)}")
+    return 0 if all(v.accepted for v in results) else 1
+
+
 def _serve(host: str, port: int, reload: bool) -> int:
     import uvicorn
 
@@ -421,6 +494,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--suspects", type=int, default=5)
     p.add_argument("--out", default="cases/generated")
 
+    p = sub.add_parser("verify", help="verify cases with simulated detectives (Phase 5)")
+    p.add_argument("case_dirs", nargs="+")
+    p.add_argument("--runs", type=int, default=8, help="detectives per round")
+    p.add_argument(
+        "--profile",
+        choices=["local", "default"],
+        default="local",
+        help="local: every role on Ollama (free); default: the configured chains",
+    )
+    p.add_argument("--difficulty", choices=["easy", "normal", "hard"], default=None)
+    p.add_argument("--rounds", type=int, default=2, help="revision rounds after the first")
+    p.add_argument("--proof-only", action="store_true", help="only the symbolic proof")
+    p.add_argument("--no-write", action="store_true", help="do not update the case")
+
     p = sub.add_parser("serve", help="run the game server (REST + WebSocket)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
@@ -456,6 +543,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _extract_eval(args.case_dir, args.verbose)
     if args.command == "serve":
         return _serve(args.host, args.port, args.reload)
+    if args.command == "verify":
+        return _verify(
+            args.case_dirs,
+            args.runs,
+            args.profile,
+            args.difficulty,
+            args.rounds,
+            args.proof_only,
+            write=not args.no_write,
+        )
     if args.command == "generate":
         return _generate(args.count, args.seed, args.theme, args.suspects, args.out)
     return 2  # pragma: no cover

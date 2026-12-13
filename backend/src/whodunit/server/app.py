@@ -8,7 +8,11 @@ REST
     GET  /sessions/{id}/replay      timeline, every claim with its truth value (after accusing)
     POST /sessions/{id}/rating      post-game 1-5 fun rating and "felt fair" (Phase 3 gate)
     GET  /ratings                   rating summary
-    POST /cases/generate, GET /jobs/{id}, POST /arena/runs: later phases (501)
+    POST /cases/generate            generate a case (a job); it joins the pool as a draft
+    POST /cases/{id}/verify         verify a case with simulated detectives (a job); on
+                                    success it joins the playable pool as verified
+    GET  /jobs/{id}                 a job's status, progress lines and result
+    POST /arena/runs                Phase 6 (501)
 
 WebSocket /sessions/{id}/ws
     client: interrogate {suspect_id, text} | confront {suspect_id, evidence_id, text?}
@@ -74,10 +78,17 @@ class GenerateCase(BaseModel):
     suspects: int = Field(default=5, ge=4, le=8)
 
 
-def _director_runner(manager: SessionManager, director_factory):
-    """A job runner that generates a case and adds it to the pool as a draft."""
+class VerifyCase(BaseModel):
+    runs: int = Field(default=8, ge=1, le=16)
+    difficulty: Difficulty | None = None
+    rounds: int = Field(default=2, ge=0, le=3)
 
-    async def run(params: dict[str, Any], report) -> dict[str, Any]:
+
+def _job_runner(manager: SessionManager, director_factory, verifier_gateway):
+    """Runs both kinds of job: generating a case (added to the pool as a draft) and
+    verifying one (re-read into the pool, now verified, when it passes)."""
+
+    async def generate(params: dict[str, Any], report) -> dict[str, Any]:
         from whodunit.cases import load_case_dir
 
         director = director_factory(params.get("suspects", 5), report)
@@ -85,6 +96,53 @@ def _director_runner(manager: SessionManager, director_factory):
         if result.ok:
             manager.register(load_case_dir(result.case_dir))
         return result.to_json()
+
+    async def verify_case(params: dict[str, Any], report) -> dict[str, Any]:
+        from whodunit.cases import load_case_dir
+        from whodunit.verifier.verify import verify
+
+        bundle = manager.bundle(params["case_id"])
+        lines: list[str] = []
+
+        def progress(kind: str, data: dict[str, Any]) -> None:
+            if kind == "run":
+                lines.append(
+                    f"round {data['round']} detective {data['run']}/{data['of']} "
+                    f"({data['profile']}): {'solved' if data['solved'] else 'missed'}"
+                )
+            elif kind == "revise":
+                lines.append(f"{data['outcome']}: killer composure -> {data['composure']}")
+            elif kind == "proof":
+                lines.append("proof: " + ("solvable" if data["solvable"] else "NOT solvable"))
+
+        async def flush() -> None:
+            while lines:
+                await report(lines.pop(0))
+
+        difficulty = params.get("difficulty")
+        task = asyncio.create_task(
+            verify(
+                bundle,
+                verifier_gateway(),
+                runs=params.get("runs", 8),
+                difficulty=Difficulty(difficulty) if difficulty else None,
+                max_rounds=params.get("rounds", 2),
+                on_progress=progress,
+            )
+        )
+        while not task.done():
+            await flush()
+            await asyncio.sleep(0.05)
+        await flush()
+        v = task.result()
+        if v.accepted:
+            manager.register(load_case_dir(bundle.path))
+        return {"ok": v.accepted, **v.to_dict()}
+
+    async def run(params: dict[str, Any], report) -> dict[str, Any]:
+        if params.get("kind") == "verify":
+            return await verify_case(params, report)
+        return await generate(params, report)
 
     return run
 
@@ -94,6 +152,7 @@ def create_app(
     *,
     stream_delay_s: float = 0.03,
     director_factory=None,
+    verifier_gateway=None,
 ) -> FastAPI:
     """Build the app. Pass a ready ``manager`` (tests); otherwise it is built from settings
     at startup."""
@@ -121,6 +180,15 @@ def create_app(
                 n_suspects=n_suspects,
                 on_progress=report,
             )
+
+    if verifier_gateway is None:
+
+        def verifier_gateway():
+            from whodunit.config import get_settings
+            from whodunit.llm.litellm_gateway import LiteLLMGateway
+            from whodunit.verifier.verify import local_settings
+
+            return LiteLLMGateway(local_settings(get_settings()))
 
     app = FastAPI(title="Whodunit Engine", lifespan=lifespan)
     app.add_middleware(
@@ -208,7 +276,14 @@ def create_app(
 
     @app.post("/cases/generate", status_code=202)
     async def generate(body: GenerateCase):
-        job_id = await jobs().submit(body.model_dump())
+        job_id = await jobs().submit({"kind": "generate", **body.model_dump()})
+        return {"job_id": job_id}
+
+    @app.post("/cases/{case_id}/verify", status_code=202)
+    async def verify_case(case_id: str, body: VerifyCase | None = None):
+        mgr().bundle(case_id)  # 404 for an unknown case, before queueing anything
+        params = (body or VerifyCase()).model_dump(mode="json")
+        job_id = await jobs().submit({"kind": "verify", "case_id": case_id, **params})
         return {"job_id": job_id}
 
     @app.get("/jobs/{job_id}")
@@ -220,7 +295,9 @@ def create_app(
 
     def jobs() -> JobQueue:
         if getattr(app.state, "jobs", None) is None:
-            app.state.jobs = JobQueue(mgr().hot, _director_runner(mgr(), director_factory))
+            app.state.jobs = JobQueue(
+                mgr().hot, _job_runner(mgr(), director_factory, verifier_gateway)
+            )
         return app.state.jobs
 
     @app.post("/arena/runs", status_code=501)

@@ -230,6 +230,53 @@ def test_generate_a_case_through_the_job_api(tmp_path):
         assert opening["case_file"]["victim"]["name"] == "Silas Crane"
 
 
+def test_verify_a_draft_through_the_job_api(tmp_path, blackwood):
+    import json
+    import shutil
+    import time
+
+    from test_verifier import gateway as scripted
+
+    case_dir = tmp_path / "blackwood"
+    shutil.copytree(BLACKWOOD_DIR, case_dir)
+    data = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
+    data["case"]["status"] = "draft"
+    (case_dir / "case.json").write_text(json.dumps(data), encoding="utf-8")
+
+    def killer_for(system):
+        return "butler" if ("methodical" in system or "trust evidence" in system) else "cook"
+
+    manager = SessionManager(
+        discover_cases(tmp_path),
+        FakeGateway(),
+        claims=InMemoryClaimStore(),
+        hot=InMemoryHotStore(),
+        durable=InMemoryDurableStore(),
+    )
+    app = create_app(
+        manager,
+        stream_delay_s=0,
+        verifier_gateway=lambda: scripted(blackwood, killer_for=killer_for),
+    )
+    with TestClient(app) as client:
+        assert client.get("/cases").json() == []  # a draft: not in the pool yet
+        assert client.post("/cases/nope/verify").status_code == 404
+        r = client.post("/cases/c_blackwood_manor/verify", json={"runs": 4})
+        assert r.status_code == 202
+        job_id = r.json()["job_id"]
+        for _ in range(400):
+            job = client.get(f"/jobs/{job_id}").json()
+            if job["status"] in {"done", "failed"}:
+                break
+            time.sleep(0.05)
+        assert job["status"] == "done", job
+        assert job["result"]["accepted"] and job["result"]["rounds"][0]["solve_rate"] == 0.5
+        assert job["progress"][1] == "proof: solvable"
+        assert any("detective 4/4" in line for line in job["progress"])
+        pool = client.get("/cases").json()
+        assert [c["case_id"] for c in pool] == ["c_blackwood_manor"]  # now verified
+
+
 @pytest.mark.skipif(not os.environ.get("WHODUNIT_REDIS_URL"), reason="no Redis configured")
 def test_redis_hot_store_round_trip():
     from whodunit.server.storage import RedisHotStore

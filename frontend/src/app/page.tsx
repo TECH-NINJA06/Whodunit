@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Commission } from "@/components/Commission";
+import { VerifyDraft } from "@/components/VerifyDraft";
 import { type CaseSummary, type Difficulty, type Opening, ApiError, api } from "@/lib/api";
 
 const LEVELS: { id: Difficulty; actions: number; blurb: string }[] = [
@@ -104,6 +105,7 @@ export default function Home() {
                   </span>
                 )}
               </p>
+              {c.status === "draft" && <VerifyDraft caseId={c.case_id} onDone={loadCases} />}
             </div>
             <button
               onClick={() => start(c.case_id)}
